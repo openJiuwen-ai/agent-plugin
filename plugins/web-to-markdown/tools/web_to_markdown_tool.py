@@ -128,12 +128,39 @@ class _MarkdownExtractor(HTMLParser):
         self._in_pre = False
         self._in_title = False
         self._anchor_href = ""
+        self._anchor_depth = 0
         self._list_stack: list[str] = []
         self._list_index: list[int] = []
         self._in_table = False
         self._table_row = 0
         self._table_cells_in_row = 0
         self._table_header_cols = 0
+        self._pending_header_sep = False
+        self._table_row_open = False
+        self._table_cell_open = False
+
+    def _close_table_cell(self) -> None:
+        if self._in_table and self._table_cell_open:
+            self._table_cells_in_row += 1
+            self._out.append(" |")
+            self._table_cell_open = False
+
+    def _close_table_row(self) -> None:
+        if not (self._in_table and self._table_row_open):
+            return
+        self._close_table_cell()
+        self._out.append("\n")
+        if self._table_row == 0:
+            self._table_header_cols = self._table_cells_in_row
+            self._pending_header_sep = True
+        self._table_row += 1
+        self._table_row_open = False
+
+    def _emit_header_sep(self) -> None:
+        if not self._pending_header_sep:
+            return
+        cols = self._table_header_cols or 1
+        self._out.append("| " + " | ".join("---" for _ in range(cols)) + " |\n")
         self._pending_header_sep = False
 
     def _skipping(self) -> bool:
@@ -160,13 +187,14 @@ class _MarkdownExtractor(HTMLParser):
             if not self._in_pre:
                 self._out.append("`")
         elif tag == "a":
+            self._anchor_depth += 1
             self._anchor_href = attr_map.get("href") or ""
             self._out.append("[")
         elif tag == "img":
             src = _escape_md_url(attr_map.get("src") or "")
             alt = _escape_md_link_text(attr_map.get("alt") or "")
             image = "![{0}]({1})".format(alt, src)
-            if self._anchor_href:
+            if self._anchor_depth > 0 or self._in_table:
                 self._out.append(image)
             else:
                 self._out.append("\n\n{0}\n\n".format(image))
@@ -203,22 +231,26 @@ class _MarkdownExtractor(HTMLParser):
             self._table_row = 0
             self._table_header_cols = 0
             self._pending_header_sep = False
+            self._table_row_open = False
+            self._table_cell_open = False
             self._out.append("\n\n")
         elif tag == "tr":
             if self._in_table:
-                if self._pending_header_sep:
-                    cols = self._table_header_cols or 1
-                    self._out.append("| " + " | ".join("---" for _ in range(cols)) + " |\n")
-                    self._pending_header_sep = False
+                self._close_table_row()
+                self._emit_header_sep()
                 self._table_cells_in_row = 0
+                self._table_row_open = True
                 self._out.append("|")
         elif tag in ("th", "td"):
             if self._in_table:
+                self._close_table_cell()
+                self._table_cell_open = True
                 self._out.append(" ")
         elif tag == "blockquote":
-            self._out.append("\n\n> ")
+            if not self._in_table:
+                self._out.append("\n\n> ")
         elif tag == "br":
-            self._out.append("\n")
+            self._out.append(" " if self._in_table else "\n")
 
     def handle_endtag(self, tag: str) -> None:
         if tag == "title":
@@ -238,6 +270,8 @@ class _MarkdownExtractor(HTMLParser):
             if not self._in_pre:
                 self._out.append("`")
         elif tag == "a":
+            if self._anchor_depth:
+                self._anchor_depth -= 1
             href = self._anchor_href
             self._anchor_href = ""
             if href and not href.startswith("#"):
@@ -260,32 +294,31 @@ class _MarkdownExtractor(HTMLParser):
             self._out.append("\n")
         elif tag in ("th", "td"):
             if self._in_table:
-                self._table_cells_in_row += 1
-                self._out.append(" |")
+                self._close_table_cell()
         elif tag == "tr":
             if self._in_table:
-                self._out.append("\n")
-                if self._table_row == 0:
-                    self._table_header_cols = self._table_cells_in_row
-                    self._pending_header_sep = True
-                self._table_row += 1
+                self._close_table_row()
         elif tag == "table":
-            if self._pending_header_sep:
-                cols = self._table_header_cols or 1
-                self._out.append("| " + " | ".join("---" for _ in range(cols)) + " |\n")
-                self._pending_header_sep = False
+            self._close_table_row()
+            self._emit_header_sep()
             self._in_table = False
+            self._table_row_open = False
+            self._table_cell_open = False
             self._out.append("\n")
         elif tag == "blockquote":
-            self._out.append("\n\n")
+            if not self._in_table:
+                self._out.append("\n\n")
         elif tag in ("p", "div", "section", "article", "main"):
-            self._out.append("\n\n")
+            if not self._in_table:
+                self._out.append("\n\n")
 
     def handle_data(self, data: str) -> None:
         if self._in_title:
             self.title += data
             return
         if self._skipping():
+            return
+        if self._in_table and not data.strip():
             return
         self._out.append(data)
 

@@ -95,3 +95,51 @@ def test_table_becomes_pipe_markdown():
     assert "| ECS | 按需 |" in out
     assert "| OBS | 包年包月 |" in out
     assert "云服务计费模式ECS" not in out
+
+
+def test_indented_table_still_becomes_pipe_markdown():
+    html = (
+        "<table>\n"
+        "  <thead>\n"
+        "    <tr>\n"
+        "      <th>云服务</th>\n"
+        "      <th>计费模式</th>\n"
+        "    </tr>\n"
+        "  </thead>\n"
+        "  <tbody>\n"
+        "    <tr>\n"
+        "      <td>ECS</td>\n"
+        "      <td>按需</td>\n"
+        "    </tr>\n"
+        "  </tbody>\n"
+        "</table>"
+    )
+    out = convert(html)
+    assert "| 云服务 | 计费模式 |" in out
+    assert "| --- | --- |" in out
+    assert "| ECS | 按需 |" in out
+
+
+def test_table_with_omitted_end_tags_becomes_pipe_markdown():
+    out = convert("<table><tr><th>云服务<th>计费模式<tr><td>ECS<td>按需</table>")
+    assert "| 云服务 | 计费模式 |" in out
+    assert "| --- | --- |" in out
+    assert "| ECS | 按需 |" in out
+
+
+def test_image_inside_table_cell_stays_on_the_row():
+    html = (
+        "<table><tr><th>A</th><th>B</th></tr>"
+        "<tr><td><img src=\"/i.png\" alt=\"i\"></td><td>x</td></tr></table>"
+    )
+    out = convert(html)
+    assert "| A | B |" in out
+    assert "| ![i](/i.png) | x |" in out
+    assert "\n\n![i](/i.png)\n\n" not in out
+
+
+def test_image_inside_name_anchor_stays_one_link():
+    out = convert('<a name="s"><img src="/i.png" alt="i"></a>')
+    assert "[![i](/i.png)]" in out
+    assert "\n\n](" not in out
+    assert "\n\n]" not in out
