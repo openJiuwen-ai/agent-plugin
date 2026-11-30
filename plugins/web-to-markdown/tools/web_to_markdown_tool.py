@@ -93,6 +93,17 @@ class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
+
+def _escape_md_link_text(text: str) -> str:
+    """Escape characters that would break ``[text]`` or ``![alt]``."""
+    return text.replace("\\", "\\\\").replace("]", "\\]")
+
+
+def _escape_md_url(url: str) -> str:
+    """Escape characters that would close a Markdown ``](url)`` early."""
+    return url.replace("\\", "\\\\").replace(")", "\\)")
+
+
 class _MarkdownExtractor(HTMLParser):
     """把 HTML 正文转换为 Markdown 的轻量解析器（纯标准库）。
 
@@ -118,6 +129,12 @@ class _MarkdownExtractor(HTMLParser):
         self._in_title = False
         self._anchor_href = ""
         self._list_stack: list[str] = []
+        self._list_index: list[int] = []
+        self._in_table = False
+        self._table_row = 0
+        self._table_cells_in_row = 0
+        self._table_header_cols = 0
+        self._pending_header_sep = False
 
     def _skipping(self) -> bool:
         return any(self._skip_counts.values())
@@ -146,9 +163,13 @@ class _MarkdownExtractor(HTMLParser):
             self._anchor_href = attr_map.get("href") or ""
             self._out.append("[")
         elif tag == "img":
-            src = attr_map.get("src") or ""
-            alt = attr_map.get("alt") or ""
-            self._out.append(f"\n\n![{alt}]({src})\n\n")
+            src = _escape_md_url(attr_map.get("src") or "")
+            alt = _escape_md_link_text(attr_map.get("alt") or "")
+            image = "![{0}]({1})".format(alt, src)
+            if self._anchor_href:
+                self._out.append(image)
+            else:
+                self._out.append("\n\n{0}\n\n".format(image))
         elif tag in ("strong", "b"):
             self._out.append("**")
         elif tag in ("em", "i"):
@@ -157,10 +178,43 @@ class _MarkdownExtractor(HTMLParser):
             level = int(tag[1])
             self._out.append("\n\n" + "#" * level + " ")
         elif tag == "li":
-            self._out.append("\n- ")
+            depth = len(self._list_stack)
+            indent = "  " * max(depth - 1, 0)
+            if self._list_stack and self._list_stack[-1] == "ol":
+                number = self._list_index[-1] if self._list_index else 1
+                if self._list_index:
+                    self._list_index[-1] = number + 1
+                self._out.append("\n{0}{1}. ".format(indent, number))
+            else:
+                self._out.append("\n{0}- ".format(indent))
         elif tag in ("ul", "ol"):
+            start = 1
+            if tag == "ol":
+                raw_start = attr_map.get("start") or "1"
+                try:
+                    start = int(raw_start)
+                except (TypeError, ValueError):
+                    start = 1
             self._list_stack.append(tag)
+            self._list_index.append(start)
             self._out.append("\n")
+        elif tag == "table":
+            self._in_table = True
+            self._table_row = 0
+            self._table_header_cols = 0
+            self._pending_header_sep = False
+            self._out.append("\n\n")
+        elif tag == "tr":
+            if self._in_table:
+                if self._pending_header_sep:
+                    cols = self._table_header_cols or 1
+                    self._out.append("| " + " | ".join("---" for _ in range(cols)) + " |\n")
+                    self._pending_header_sep = False
+                self._table_cells_in_row = 0
+                self._out.append("|")
+        elif tag in ("th", "td"):
+            if self._in_table:
+                self._out.append(" ")
         elif tag == "blockquote":
             self._out.append("\n\n> ")
         elif tag == "br":
@@ -187,7 +241,7 @@ class _MarkdownExtractor(HTMLParser):
             href = self._anchor_href
             self._anchor_href = ""
             if href and not href.startswith("#"):
-                self._out.append(f"]({href})")
+                self._out.append("]({0})".format(_escape_md_url(href)))
             else:
                 self._out.append("]")
         elif tag in ("strong", "b"):
@@ -201,6 +255,26 @@ class _MarkdownExtractor(HTMLParser):
         elif tag in ("ul", "ol"):
             if self._list_stack:
                 self._list_stack.pop()
+            if self._list_index:
+                self._list_index.pop()
+            self._out.append("\n")
+        elif tag in ("th", "td"):
+            if self._in_table:
+                self._table_cells_in_row += 1
+                self._out.append(" |")
+        elif tag == "tr":
+            if self._in_table:
+                self._out.append("\n")
+                if self._table_row == 0:
+                    self._table_header_cols = self._table_cells_in_row
+                    self._pending_header_sep = True
+                self._table_row += 1
+        elif tag == "table":
+            if self._pending_header_sep:
+                cols = self._table_header_cols or 1
+                self._out.append("| " + " | ".join("---" for _ in range(cols)) + " |\n")
+                self._pending_header_sep = False
+            self._in_table = False
             self._out.append("\n")
         elif tag == "blockquote":
             self._out.append("\n\n")
