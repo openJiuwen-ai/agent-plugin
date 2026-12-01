@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.0.1",
   "package_type": "plugin",
   "id": "web-to-markdown",
   "name": "网页转 Markdown 笔记",
