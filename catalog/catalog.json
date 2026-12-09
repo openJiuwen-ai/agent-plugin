@@ -3,14 +3,14 @@
   "plugins": [
     {
       "id": "evoscientist-research",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "display_name": {
-        "zh": "EvoScientist 科研智能体",
-        "en": "EvoScientist Research Agent"
+        "zh": "EvoScientist DeepResearch 多智能体协作自进化",
+        "en": "EvoScientist Multi-Agent DeepResearch"
       },
       "display_description": {
-        "zh": "通过多智能体协作核查证据、迭代实验，利用项目记忆和技能提案积累经验，并按需主动跟进研究。",
-        "en": "Coordinate a research team, revise experiments from results, reuse project experience, and enable proactive follow-ups in EvoScientist."
+        "zh": "让多个科研智能体协作检索文献、执行实验，并根据阶段结果修订计划，返回参与记录、实验产物和验收结论。",
+        "en": "Delegate research to specialists, revise the plan from experimental feedback, and inspect the observed roles, evidence, and rubric verdict."
       },
       "category": "Engineering",
       "tags": [
