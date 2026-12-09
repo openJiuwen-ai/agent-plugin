@@ -41,6 +41,43 @@
       "path": "plugins/example-plugin"
     },
     {
+      "id": "swarmrsi",
+      "version": "0.1.0",
+      "display_name": {
+        "zh": "SwarmRSI 科研智能体群",
+        "en": "SwarmRSI Scientific Agent Swarm"
+      },
+      "display_description": {
+        "zh": "用共享研究图指导多智能体修订假设、重组程序，运行科研基准实验，并核对新程序超越参考方法的证据。",
+        "en": "Run scientific agent swarms that revise hypotheses and recombine programs, then check which runs produced evidence of improvement."
+      },
+      "category": "Engineering",
+      "tags": [
+        {
+          "en": "Agent swarms",
+          "zh": "智能体群"
+        },
+        {
+          "en": "Recursive self-improvement",
+          "zh": "递归自改进"
+        },
+        {
+          "en": "Scientific benchmarks",
+          "zh": "科研基准"
+        }
+      ],
+      "capabilities": {
+        "skills": [
+          "swarmrsi"
+        ],
+        "tools": [
+          "SwarmRSIReportTool"
+        ],
+        "rails": []
+      },
+      "path": "plugins/swarmrsi"
+    },
+    {
       "id": "web-to-markdown",
       "version": "1.0.0",
       "display_name": {
