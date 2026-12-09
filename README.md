@@ -18,6 +18,8 @@ JiuwenSwarm（九问蜂群）**官方 plugin 插件包集合仓**：对应 Hub �
 | 插件 | 版本 | 分类 | 能力组成 | 简介 |
 | --- | --- | --- | --- | --- |
 | [example-plugin](./plugins/example-plugin) | 1.0.0 | Engineering | 1 skill + 1 tool + 1 rail | 官方参考插件：用 skill 指导、tool 执行、rail 监听三类组件演示插件包的标准写法。 |
+| [paper-graph](./plugins/paper-graph) | 0.1.3 | Engineering | 1 skill | 按技术挑战和方法整理一组论文，核对前后两篇论文的引文和年份，生成带技术谱系图的研究报告。 |
+| [paper-navigator](./plugins/paper-navigator) | 3.4.2 | Engineering | 1 skill | 按题名或研究问题检索论文，依据纳入条件逐篇筛选，给出支持引文、论文标识以及尚未覆盖的方向。 |
 | [web-to-markdown](./plugins/web-to-markdown) | 1.0.0 | Engineering | 1 skill + 1 tool | 把网页正文抓取并转换为结构化 Markdown 笔记，支持保存与二次编辑，适合知识整理与收藏归档。 |
 <!-- catalog:end -->
 
