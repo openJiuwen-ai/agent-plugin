@@ -1,0 +1,55 @@
+{
+  "version": "1.0.1",
+  "package_type": "plugin",
+  "id": "evo-memory",
+  "name": "科研经验记忆",
+  "description": "分别记录科研选题和实验策略，区分方向局限与实现故障，供后续研究查阅已验证的经验。",
+  "display_name": {
+    "en": "Evo-Memory",
+    "zh": "科研经验记忆"
+  },
+  "display_description": {
+    "en": "Track research directions and experimental strategies across cycles, recording why a direction worked or failed.",
+    "zh": "分别记录科研选题和实验策略，区分方向局限与实现故障，供后续研究查阅已验证的经验。"
+  },
+  "category": "Engineering",
+  "source": "local",
+  "default_init_input": {
+    "zh": "从本轮实验记录中提取下次可复用的策略。",
+    "en": "Extract reusable strategies from this experiment log."
+  },
+  "tags": [
+    {
+      "en": "Memory",
+      "zh": "记忆"
+    },
+    {
+      "en": "Experiments",
+      "zh": "实验"
+    },
+    {
+      "en": "Research",
+      "zh": "科研"
+    }
+  ],
+  "quick_inputs": [
+    {
+      "zh": "从本轮实验记录中提取下次可复用的策略。",
+      "en": "Extract reusable strategies from this experiment log."
+    },
+    {
+      "zh": "记录这次选题被否决的依据。",
+      "en": "Record the evidence against this research direction."
+    },
+    {
+      "zh": "开始新一轮实验前，找出相关的失败经验。",
+      "en": "Find relevant failures before starting a new experiment."
+    }
+  ],
+  "skills": [
+    {
+      "dir": "./skills/evo-memory",
+      "mode": "auto_list"
+    }
+  ]
+}

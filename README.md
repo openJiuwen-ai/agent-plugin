@@ -17,7 +17,23 @@ JiuwenSwarm（九问蜂群）**官方 plugin 插件包集合仓**：对应 Hub �
 <!-- catalog:begin -->
 | 插件 | 版本 | 分类 | 能力组成 | 简介 |
 | --- | --- | --- | --- | --- |
+| [academic-slides](./plugins/academic-slides) | 1.0.2 | Design | 1 skill | 从论文或实验结果提炼学术报告的主线，为每页安排论点和图表，制作幻灯片并准备答辩问题。 |
+| [evo-memory](./plugins/evo-memory) | 1.0.1 | Engineering | 1 skill | 分别记录科研选题和实验策略，区分方向局限与实现故障，供后续研究查阅已验证的经验。 |
+| [evomath-tao](./plugins/evomath-tao) | 1.0.0 | Engineering | 1 skill | 对数学命题尝试证明或寻找反例，核查关键步骤和隐含假设，分别记录已证结论与仍待解决的问题。 |
 | [example-plugin](./plugins/example-plugin) | 1.0.0 | Engineering | 1 skill + 1 tool + 1 rail | 官方参考插件：用 skill 指导、tool 执行、rail 监听三类组件演示插件包的标准写法。 |
+| [experiment-craft](./plugins/experiment-craft) | 1.0.0 | Engineering | 1 skill | 对比可复现的正常与异常实验，每次检验一个原因，记录条件、结果与下一步验证方法。 |
+| [experiment-iterative-coder](./plugins/experiment-iterative-coder) | 1.0.0 | Engineering | 1 skill | 把研究代码任务分成可验证的阶段，结合静态检查和测试反馈逐轮修改，保留每次尝试的结果。 |
+| [experiment-pipeline](./plugins/experiment-pipeline) | 1.0.0 | Engineering | 1 skill | 从复现基线开始，依次完成调参、方法验证与消融实验，为每一阶段记录预算、结果和通过条件。 |
+| [nano-banana](./plugins/nano-banana) | 1.0.2 | Design | 1 skill | 从逐页提纲生成幻灯片图像，在本地预览中收集修改意见，按页重绘并导出 PowerPoint。 |
+| [paper-figures](./plugins/paper-figures) | 0.1.2 | Design | 1 skill | 根据表格数据和作图要求编写图形规格，通过可复现的脚本生成论文插图，核查坐标轴和输出文件。 |
+| [paper-graph](./plugins/paper-graph) | 0.1.3 | Engineering | 1 skill | 按技术挑战和方法整理一组论文，核对前后两篇论文的引文和年份，生成带技术谱系图的研究报告。 |
+| [paper-navigator](./plugins/paper-navigator) | 3.4.2 | Engineering | 1 skill | 按题名或研究问题检索论文，依据纳入条件逐篇筛选，给出支持引文、论文标识以及尚未覆盖的方向。 |
+| [paper-planning](./plugins/paper-planning) | 1.0.0 | Engineering | 1 skill | 围绕论文的核心主张安排叙事、实验和图表，把缺失证据及投稿前的工作写进可执行的计划。 |
+| [paper-rebuttal](./plugins/paper-rebuttal) | 1.1.0 | Engineering | 1 skill | 把审稿意见拆成可回应的问题，优先处理影响录用的质疑，为每条回复配上证据和具体修改。 |
+| [paper-review](./plugins/paper-review) | 1.3.1 | Engineering | 1 skill | 投稿前对照论文主张和实验结果，检查方法、写作与验证过程，按证据列出需要优先修改的问题。 |
+| [paper-writing](./plugins/paper-writing) | 1.0.2 | Engineering | 1 skill | 根据已有研究材料逐节起草论文，组织方法、实验和相关工作，结合 LaTeX 模板核查论点与证据。 |
+| [research-ideation](./plugins/research-ideation) | 2.1.2 | Engineering | 1 skill | 以文献和既有经验为依据，从多个角度迭代三个研究方向，比较新颖性与可行性并形成研究提案。 |
+| [research-survey](./plugins/research-survey) | 1.0.0 | Engineering | 1 skill | 将已收集的文献按研究问题和方法分类，逐节比较证据、差异与局限，形成可追溯引用的综述。 |
 | [web-to-markdown](./plugins/web-to-markdown) | 1.0.0 | Engineering | 1 skill + 1 tool | 把网页正文抓取并转换为结构化 Markdown 笔记，支持保存与二次编辑，适合知识整理与收藏归档。 |
 <!-- catalog:end -->
 

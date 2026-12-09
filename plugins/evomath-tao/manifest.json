@@ -1,0 +1,55 @@
+{
+  "version": "1.0.0",
+  "package_type": "plugin",
+  "id": "evomath-tao",
+  "name": "数学证明与核查",
+  "description": "对数学命题尝试证明或寻找反例，核查关键步骤和隐含假设，分别记录已证结论与仍待解决的问题。",
+  "display_name": {
+    "en": "EvoMath Tao",
+    "zh": "数学证明与核查"
+  },
+  "display_description": {
+    "en": "Develop a proof or counterexample, check its assumptions and report precisely which claims remain open.",
+    "zh": "对数学命题尝试证明或寻找反例，核查关键步骤和隐含假设，分别记录已证结论与仍待解决的问题。"
+  },
+  "category": "Engineering",
+  "source": "local",
+  "default_init_input": {
+    "zh": "给出这个命题的严格证明，必要时寻找反例。",
+    "en": "Prove this claim rigorously or find a counterexample."
+  },
+  "tags": [
+    {
+      "en": "Mathematics",
+      "zh": "数学"
+    },
+    {
+      "en": "Proof",
+      "zh": "证明"
+    },
+    {
+      "en": "Verification",
+      "zh": "核查"
+    }
+  ],
+  "quick_inputs": [
+    {
+      "zh": "给出这个命题的严格证明，必要时寻找反例。",
+      "en": "Prove this claim rigorously or find a counterexample."
+    },
+    {
+      "zh": "检查这份竞赛题证明哪里缺少论证。",
+      "en": "Identify gaps in this olympiad proof."
+    },
+    {
+      "zh": "整理这个猜想已证部分和未解决的引理。",
+      "en": "Separate the proved steps from the open lemmas in this conjecture."
+    }
+  ],
+  "skills": [
+    {
+      "dir": "./skills/evomath-tao",
+      "mode": "auto_list"
+    }
+  ]
+}

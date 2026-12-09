@@ -22,8 +22,12 @@ def _make_pkg(tmp_path: Path, name: str) -> Path:
     return pkg
 
 
-def test_relative_import_within_package(tmp_path: Path):
+def test_relative_import_within_package(tmp_path: Path, monkeypatch):
     """from .helper import VALUE 必须可加载（与运行时行为一致）。"""
+    # The worker normally runs inside openjiuwen. Supply its parent namespaces
+    # here so the test exercises the plugin's relative import in a bare CI env.
+    (tmp_path / "openjiuwen" / "extensions").mkdir(parents=True)
+    monkeypatch.syspath_prepend(str(tmp_path))
     pkg = _make_pkg(tmp_path, "demo-plugin-rel")
     (pkg / "tools" / "helper.py").write_text("VALUE = 42\n", encoding="utf-8")
     (pkg / "tools" / "greeter_tool.py").write_text(

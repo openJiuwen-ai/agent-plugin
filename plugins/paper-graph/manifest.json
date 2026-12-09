@@ -1,0 +1,55 @@
+{
+  "version": "0.1.3",
+  "package_type": "plugin",
+  "id": "paper-graph",
+  "name": "论文技术谱系",
+  "description": "按技术挑战和方法整理一组论文，核对前后两篇论文的引文和年份，生成带技术谱系图的研究报告。",
+  "display_name": {
+    "en": "Paper Graph",
+    "zh": "论文技术谱系"
+  },
+  "display_description": {
+    "en": "Trace how research methods developed across papers and export a Markdown report with Mermaid graphs and checked quotations.",
+    "zh": "按技术挑战和方法整理一组论文，核对前后两篇论文的引文和年份，生成带技术谱系图的研究报告。"
+  },
+  "category": "Engineering",
+  "source": "local",
+  "default_init_input": {
+    "zh": "从这批论文梳理长上下文方法的演进，保存到 lineage.md。",
+    "en": "Trace long-context methods across these papers and save the report to lineage.md."
+  },
+  "tags": [
+    {
+      "en": "Literature",
+      "zh": "文献研究"
+    },
+    {
+      "en": "Lineage",
+      "zh": "技术谱系"
+    },
+    {
+      "en": "Mermaid",
+      "zh": "图表"
+    }
+  ],
+  "quick_inputs": [
+    {
+      "zh": "从这批论文梳理长上下文方法的演进，保存到 lineage.md。",
+      "en": "Trace long-context methods across these papers and save the report to lineage.md."
+    },
+    {
+      "zh": "用给出的论文集画出时间序列对齐方法的技术谱系。",
+      "en": "Use the supplied papers to map the development of time-series alignment."
+    },
+    {
+      "zh": "检查报告中每条方法继承关系的引文和年份。",
+      "en": "Check both quotations and the years behind each proposed method lineage edge."
+    }
+  ],
+  "skills": [
+    {
+      "dir": "./skills/paper-graph",
+      "mode": "auto_list"
+    }
+  ]
+}

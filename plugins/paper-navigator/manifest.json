@@ -1,0 +1,55 @@
+{
+  "version": "3.4.2",
+  "package_type": "plugin",
+  "id": "paper-navigator",
+  "name": "学术论文检索与筛选",
+  "description": "按题名或研究问题检索论文，依据纳入条件逐篇筛选，给出支持引文、论文标识以及尚未覆盖的方向。",
+  "display_name": {
+    "en": "Paper Navigator",
+    "zh": "学术论文检索与筛选"
+  },
+  "display_description": {
+    "en": "Find a known paper or build a shortlist using search criteria, citation traversal and per-paper evidence.",
+    "zh": "按题名或研究问题检索论文，依据纳入条件逐篇筛选，给出支持引文、论文标识以及尚未覆盖的方向。"
+  },
+  "category": "Engineering",
+  "source": "local",
+  "default_init_input": {
+    "zh": "找出对比长上下文检索方法的论文，列出每篇满足条件的证据。",
+    "en": "Find papers comparing long-context retrieval methods and quote evidence for each inclusion criterion."
+  },
+  "tags": [
+    {
+      "en": "Literature",
+      "zh": "文献研究"
+    },
+    {
+      "en": "Search",
+      "zh": "学术检索"
+    },
+    {
+      "en": "Evidence",
+      "zh": "证据筛选"
+    }
+  ],
+  "quick_inputs": [
+    {
+      "zh": "找出对比长上下文检索方法的论文，列出每篇满足条件的证据。",
+      "en": "Find papers comparing long-context retrieval methods and quote evidence for each inclusion criterion."
+    },
+    {
+      "zh": "用 DOI 查找这篇论文并整理论文卡片。",
+      "en": "Look up this paper by DOI and prepare a paper card."
+    },
+    {
+      "zh": "从这几篇种子论文出发，寻找后续工作和可复现的基线。",
+      "en": "Follow these seed papers to find subsequent work and reproducible baselines."
+    }
+  ],
+  "skills": [
+    {
+      "dir": "./skills/paper-navigator",
+      "mode": "auto_list"
+    }
+  ]
+}
