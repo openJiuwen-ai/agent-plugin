@@ -1,0 +1,55 @@
+{
+  "version": "1.0.0",
+  "package_type": "plugin",
+  "id": "research-survey",
+  "name": "科研文献综述",
+  "description": "将已收集的文献按研究问题和方法分类，逐节比较证据、差异与局限，形成可追溯引用的综述。",
+  "display_name": {
+    "en": "Research Survey",
+    "zh": "科研文献综述"
+  },
+  "display_description": {
+    "en": "Organize a collection of papers into a field-specific taxonomy and a cited survey with method comparisons.",
+    "zh": "将已收集的文献按研究问题和方法分类，逐节比较证据、差异与局限，形成可追溯引用的综述。"
+  },
+  "category": "Engineering",
+  "source": "local",
+  "default_init_input": {
+    "zh": "用这批论文写一份检索增强生成综述。",
+    "en": "Write a survey of retrieval-augmented generation using this paper collection."
+  },
+  "tags": [
+    {
+      "en": "Survey",
+      "zh": "综述"
+    },
+    {
+      "en": "Literature",
+      "zh": "文献"
+    },
+    {
+      "en": "Taxonomy",
+      "zh": "分类"
+    }
+  ],
+  "quick_inputs": [
+    {
+      "zh": "用这批论文写一份检索增强生成综述。",
+      "en": "Write a survey of retrieval-augmented generation using this paper collection."
+    },
+    {
+      "zh": "按方法差异整理文献并生成对比表。",
+      "en": "Group the methods and create a comparison table."
+    },
+    {
+      "zh": "补充现有综述中证据薄弱的章节。",
+      "en": "Expand the sections of this survey that have sparse evidence."
+    }
+  ],
+  "skills": [
+    {
+      "dir": "./skills/research-survey",
+      "mode": "auto_list"
+    }
+  ]
+}

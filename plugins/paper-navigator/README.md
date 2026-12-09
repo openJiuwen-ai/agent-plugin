@@ -10,7 +10,7 @@ Find a known paper or build a shortlist using search criteria, citation traversa
 
 ## 使用
 
-在 JiuwenSwarm 扩展中心安装并启用此插件。例如：“找出对比长上下文检索方法的论文，列出每篇满足条件的证据。”
+本地安装时，将完整的 `paper-navigator/` 插件目录复制到 `~/.jiuwenswarm/agent/workspace/plugins/plugin_packages/local/`。启用后可输入：“找出对比长上下文检索方法的论文，列出每篇满足条件的证据。”
 
 Install and enable the plugin in JiuwenSwarm. Example: “Find papers comparing long-context retrieval methods and quote evidence for each inclusion criterion.”
 

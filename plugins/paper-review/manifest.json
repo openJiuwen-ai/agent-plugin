@@ -1,0 +1,55 @@
+{
+  "version": "1.3.1",
+  "package_type": "plugin",
+  "id": "paper-review",
+  "name": "论文投稿前自审",
+  "description": "投稿前对照论文主张和实验结果，检查方法、写作与验证过程，按证据列出需要优先修改的问题。",
+  "display_name": {
+    "en": "Paper Review",
+    "zh": "论文投稿前自审"
+  },
+  "display_description": {
+    "en": "Audit a manuscript's claims, methods, results, writing and experimental protocol before submission.",
+    "zh": "投稿前对照论文主张和实验结果，检查方法、写作与验证过程，按证据列出需要优先修改的问题。"
+  },
+  "category": "Engineering",
+  "source": "local",
+  "default_init_input": {
+    "zh": "审查这篇论文的主要主张是否有实验支持。",
+    "en": "Audit the experimental support behind this manuscript's claims."
+  },
+  "tags": [
+    {
+      "en": "Manuscript",
+      "zh": "论文"
+    },
+    {
+      "en": "Review",
+      "zh": "自审"
+    },
+    {
+      "en": "Experiments",
+      "zh": "实验"
+    }
+  ],
+  "quick_inputs": [
+    {
+      "zh": "审查这篇论文的主要主张是否有实验支持。",
+      "en": "Audit the experimental support behind this manuscript's claims."
+    },
+    {
+      "zh": "检查初稿中的统计比较和数据泄漏风险。",
+      "en": "Check the draft for unfair comparisons and data leakage."
+    },
+    {
+      "zh": "投稿前找出最可能影响评审的三个问题。",
+      "en": "Identify the three highest-priority issues before submission."
+    }
+  ],
+  "skills": [
+    {
+      "dir": "./skills/paper-review",
+      "mode": "auto_list"
+    }
+  ]
+}

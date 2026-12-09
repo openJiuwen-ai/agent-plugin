@@ -1,0 +1,55 @@
+{
+  "version": "1.0.2",
+  "package_type": "plugin",
+  "id": "nano-banana",
+  "name": "图像生成演示文稿",
+  "description": "从逐页提纲生成幻灯片图像，在本地预览中收集修改意见，按页重绘并导出 PowerPoint。",
+  "display_name": {
+    "en": "Nano Banana",
+    "zh": "图像生成演示文稿"
+  },
+  "display_description": {
+    "en": "Generate slide images, collect per-slide feedback in a local viewer, revise selected slides and export a PowerPoint deck.",
+    "zh": "从逐页提纲生成幻灯片图像，在本地预览中收集修改意见，按页重绘并导出 PowerPoint。"
+  },
+  "category": "Design",
+  "source": "local",
+  "default_init_input": {
+    "zh": "把这个提纲做成图像式演示文稿。",
+    "en": "Turn this outline into an image-based deck."
+  },
+  "tags": [
+    {
+      "en": "Slides",
+      "zh": "幻灯片"
+    },
+    {
+      "en": "Images",
+      "zh": "图像"
+    },
+    {
+      "en": "PowerPoint",
+      "zh": "演示文稿"
+    }
+  ],
+  "quick_inputs": [
+    {
+      "zh": "把这个提纲做成图像式演示文稿。",
+      "en": "Turn this outline into an image-based deck."
+    },
+    {
+      "zh": "根据反馈重绘第三页并保留其他页。",
+      "en": "Revise slide three using the feedback and retain the other slides."
+    },
+    {
+      "zh": "把已确认的幻灯片图像打包为 PPTX。",
+      "en": "Package the approved slide images as a PPTX."
+    }
+  ],
+  "skills": [
+    {
+      "dir": "./skills/nano-banana",
+      "mode": "auto_list"
+    }
+  ]
+}

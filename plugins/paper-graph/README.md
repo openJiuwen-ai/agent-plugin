@@ -10,7 +10,7 @@ Trace how research methods developed across papers and export a Markdown report 
 
 ## 使用
 
-在 JiuwenSwarm 扩展中心安装并启用此插件。例如：“从这批论文梳理长上下文方法的演进，保存到 lineage.md。”
+本地安装时，将完整的 `paper-graph/` 插件目录复制到 `~/.jiuwenswarm/agent/workspace/plugins/plugin_packages/local/`。启用后可输入：“从这批论文梳理长上下文方法的演进，保存到 lineage.md。”
 
 Install and enable the plugin in JiuwenSwarm. Example: “Trace long-context methods across these papers and save the report to lineage.md.”
 
