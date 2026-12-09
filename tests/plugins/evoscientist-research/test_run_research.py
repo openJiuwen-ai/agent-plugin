@@ -52,7 +52,40 @@ def test_graded_task_requires_satisfied_verdict(verdict):
     assert (result["status"], result["rubric"]) == ("not_verified", verdict)
 
 
-@pytest.mark.skipif(os.name == "nt", reason="fixture executable uses a POSIX shebang")
+def run_cli(tmp_path, events, *, child_exit=0, graded=False):
+    if os.name == "nt":
+        pytest.skip("fixture executable uses a POSIX shebang")
+    workspace = tmp_path / "project with spaces"
+    workspace.mkdir()
+    brief = workspace / "brief.md"
+    brief.write_text("Compare these baselines.")
+    command = [sys.executable, str(SCRIPT), "--workspace", str(workspace), "--brief", str(brief)]
+    expected_argv = [
+        "--workdir", str(workspace.resolve()), "--prompt-file", str(brief.resolve()),
+        "--output-format", "stream-json", "--no-auto-mode",
+    ]
+    if graded:
+        criteria = workspace / "criteria.md"
+        criteria.write_text("Both baselines cite a source.")
+        command.extend(["--criteria", str(criteria)])
+        expected_argv.extend(["--rubric", "@" + str(criteria.resolve())])
+
+    executable = tmp_path / "EvoSci"
+    stream = "\n".join(json.dumps(event) for event in events)
+    executable.write_text(
+        "#!/usr/bin/env python3\nimport sys, json\nfrom pathlib import Path\n"
+        "Path('args.json').write_text(json.dumps(sys.argv[1:]))\n"
+        + f"print({stream!r})\nsys.exit({child_exit})\n"
+    )
+    executable.chmod(0o755)
+    proc = subprocess.run(
+        command, env={**os.environ, "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"]},
+        capture_output=True, text=True,
+    )
+    assert json.loads((workspace / "args.json").read_text()) == expected_argv
+    return proc
+
+
 @pytest.mark.parametrize(("child_exit", "event", "expected_exit", "expected_status"), [
     (0, {"type": "rubric_evaluation", "result": "satisfied"}, 0, "finished"),
     (7, {"type": "rubric_evaluation", "result": "satisfied"}, 1, "failed"),
@@ -62,13 +95,6 @@ def test_graded_task_requires_satisfied_verdict(verdict):
 def test_launches_cli_with_project_and_returns_observed_result(
     tmp_path, child_exit, event, expected_exit, expected_status
 ):
-    workspace = tmp_path / "project with spaces"
-    workspace.mkdir()
-    brief = workspace / "brief.md"
-    criteria = workspace / "criteria.md"
-    brief.write_text("Compare these baselines.")
-    criteria.write_text("Both baselines cite a source.")
-    executable = tmp_path / "EvoSci"
     events = [
         {"type": "subagent_start", "name": "research-agent"},
         {"type": "subagent_start", "name": "research-agent"},
@@ -77,22 +103,7 @@ def test_launches_cli_with_project_and_returns_observed_result(
         event,
         {"type": "done", "response": "See report.md"},
     ]
-    executable.write_text(
-        "#!/usr/bin/env python3\nimport os, sys, json\nfrom pathlib import Path\n"
-        "Path('args.json').write_text(json.dumps(sys.argv[1:]))\n"
-        + f"print({chr(10).join(map(json.dumps, events))!r})\nsys.exit({child_exit})\n"
-    )
-    executable.chmod(0o755)
-    proc = subprocess.run(
-        [sys.executable, str(SCRIPT), "--workspace", str(workspace),
-         "--brief", str(brief), "--criteria", str(criteria)],
-        env={**os.environ, "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"]},
-        capture_output=True, text=True,
-    )
-    assert json.loads((workspace / "args.json").read_text()) == [
-        "--workdir", str(workspace.resolve()), "--prompt-file", str(brief.resolve()),
-        "--output-format", "stream-json", "--no-auto-mode", "--rubric", "@" + str(criteria.resolve()),
-    ]
+    proc = run_cli(tmp_path, events, child_exit=child_exit, graded=True)
     result = json.loads(proc.stdout)
     assert result["agents_started"] == ["research-agent"]
     if expected_status != "needs_input":
@@ -101,3 +112,27 @@ def test_launches_cli_with_project_and_returns_observed_result(
     assert (proc.returncode, result["status"]) == (expected_exit, expected_status)
     if child_exit:
         assert result["exit_code"] == child_exit
+
+
+@pytest.mark.parametrize(("event", "pending"), [
+    ({"type": "interrupt", "action_requests": [{"name": "execute"}]},
+     {"type": "interrupt", "actions": ["execute"]}),
+    ({"type": "ask_user", "questions": [{"question": "Which dataset?"}]},
+     {"type": "ask_user", "questions": [{"question": "Which dataset?"}]}),
+], ids=["tool-approval", "user-question"])
+def test_ungraded_cli_pause_returns_pending_input(tmp_path, event, pending):
+    proc = run_cli(tmp_path, [event, {"type": "done", "response": ""}])
+    result = json.loads(proc.stdout)
+    assert proc.returncode == 2
+    assert result["status"] == "needs_input"
+    assert result["pending"] == [pending]
+    assert result["rubric"] is None
+
+
+def test_ungraded_cli_child_failure_after_interrupt_is_reported(tmp_path):
+    proc = run_cli(tmp_path, [{"type": "interrupt", "action_requests": [{"name": "execute"}]}],
+                   child_exit=1)
+    result = json.loads(proc.stdout)
+    assert proc.returncode == 1
+    assert result["status"] == "failed"
+    assert result["exit_code"] == 1
