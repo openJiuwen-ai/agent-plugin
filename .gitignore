@@ -22,3 +22,6 @@ build/
 
 # openjiuwen 运行时产物（本地热加载校验可能产生）
 logs/
+
+# Local design testing material is not versioned.
+/.agents/agent-docs/designs/testing/
