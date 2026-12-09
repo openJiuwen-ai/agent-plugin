@@ -1,0 +1,55 @@
+{
+  "version": "0.1.0",
+  "package_type": "plugin",
+  "id": "evoscientist-research",
+  "name": "EvoScientist 科研智能体",
+  "description": "用 EvoScientist 开展多智能体深度研究，根据实验反馈修订计划，并跨会话复用经验、主动跟进研究。",
+  "display_name": {
+    "zh": "EvoScientist 科研智能体",
+    "en": "EvoScientist Research Agent"
+  },
+  "display_description": {
+    "zh": "通过多智能体协作核查证据、迭代实验，利用项目记忆和技能提案积累经验，并按需主动跟进研究。",
+    "en": "Coordinate a research team, revise experiments from results, reuse project experience, and enable proactive follow-ups in EvoScientist."
+  },
+  "category": "Engineering",
+  "source": "local",
+  "default_init_input": {
+    "zh": "比较长文档检索的两种方法，让研究智能体核对证据并给出可复现的对照实验。",
+    "en": "Compare two long-document retrieval methods and have the research team verify evidence and propose a reproducible experiment."
+  },
+  "tags": [
+    {
+      "en": "Deep Research",
+      "zh": "深度研究"
+    },
+    {
+      "en": "Multi-agent collaboration",
+      "zh": "多智能体协作"
+    },
+    {
+      "en": "Self-evolution",
+      "zh": "自进化"
+    }
+  ],
+  "quick_inputs": [
+    {
+      "zh": "比较长文档检索的两种方法，让研究智能体核对证据并给出可复现的对照实验。",
+      "en": "Compare two long-document retrieval methods and have the research team verify evidence and propose a reproducible experiment."
+    },
+    {
+      "zh": "在当前科研项目中复查上轮失败的实验，用新的结果修订下一轮计划。",
+      "en": "Review the failed experiment in this project and revise the next plan using the new results."
+    },
+    {
+      "zh": "为这项研究设置主动跟进，并审阅可以复用的实验技能草案。",
+      "en": "Set up proactive follow-ups for this project and review proposed reusable experiment skills."
+    }
+  ],
+  "skills": [
+    {
+      "dir": "./skills/evoscientist-research",
+      "mode": "auto_list"
+    }
+  ]
+}
