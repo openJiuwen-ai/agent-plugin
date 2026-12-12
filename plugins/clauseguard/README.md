@@ -49,7 +49,7 @@ rail = agent.find_rail_by_name("EvidenceApprovalRail")
 rail.protect("request_handoff", lookup)
 ```
 
-先登记保护，再向智能体开放交接工具。通过 openJiuwen 的工具调度器调用，参数只传 `{"review_id": "R1"}`。读取失败、当前会话无权读取、参数夹带批准内容或证据不匹配时，Rail 返回 `blocked=true` 并结束本轮调用。
+先登记保护，再向智能体开放交接工具。通过 openJiuwen 的工具调度器调用，参数只传 `{"review_id": "R1"}`。读取失败、当前会话无权读取、参数夹带批准内容或证据不匹配时，Rail 会阻止创建待办并返回 `blocked=true`。如果 SDK 无法登记结束请求，Rail 会主动中止这次工具调用。
 
 宿主应让编号指向确定的交接对象。交接工具只创建待确认项，真正写回前由宿主再次核对文件版本并取得人工确认。卸载时先撤下交接工具，再执行 `await agent.unload_extension(plugin)`。直接调用工具的 `invoke` 会绕过 SDK 调度钩子。
 
@@ -105,7 +105,7 @@ else:
 - **自动检查**：要求 `execution_requested=true`，独立验收与最终回归都通过。
 - **补丁与发现**：标为 `addressed` 的问题必须关联实际改动，关联的文件版本要与补丁一致。未解决或待人工判断的问题可以保留。只有自动检查没有发现问题时，才允许单独新增 `test*.py` 作为测试证据。
 
-回归通过时，`final_regression.command` 或 `project_command` 必须包含 `id`、`arguments`、`returncode`、`stdout`、`stderr`、`timed_out`、`truncated`、`cancelled`；命令参数必须是字符串列表，退出码应为 0，后三项为 false。如记录了执行者 `executor`，必须是 `host`。宿主负责确认确实执行了有意义的测试，并由当前源码和真实执行结果生成这些字段。
+回归通过时，`final_regression.command` 或 `project_command` 必须包含 `id`、`arguments`、`returncode`、`stdout`、`stderr`、`timed_out`、`truncated`、`cancelled`；命令参数必须是字符串列表，退出码应为 0，后三项为 false。对于通过的回归，宿主须在 `verification.final_regression.executor` 中明确写入 `"host"`。缺失时检查会指出该字段，请让宿主重新执行测试并保存真实记录。未要求运行测试的静态审查可保留 `not_run`。宿主负责确认确实执行了有意义的测试，并由当前源码和真实执行结果生成这些字段。
 
 `review` 至少包含 `decision: approve`、非空 `summary` 和空 `issues`。如果审查记录携带工作台生成的 `snapshot_id`，插件会在保存批准和再次使用时核对该标识。
 

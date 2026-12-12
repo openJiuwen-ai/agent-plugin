@@ -75,7 +75,7 @@ def approval_blockers(report: dict, *, source_review: bool, execution_enabled: b
     if v["status"] != expected or report["independent"]["after"]["status"] != expected:
         return ["审查模式与独立验收结果不符，请核对本轮验收记录。"]
     if execution_enabled:
-        if regression.get("executor", "host") != "host" or regression["status"] != "passed":
+        if regression.get("executor") != "host" or regression["status"] != "passed":
             return ["需要宿主在当前版本上独立执行并通过回归测试。"]
     elif regression["status"] != "not_run" or "command" in regression or "project_command" in regression:
         return ["未请求执行测试，本轮回归应记录为 not_run。"]
@@ -175,6 +175,9 @@ def _validated_sections(report: dict) -> dict[str, str]:
         raise EvidenceError("invalid_input", "verification.method", "验证方法与审查模式不一致")
     commands = [key for key in ("command", "project_command") if key in regression]
     if regression["status"] == "passed":
+        if _require(regression, "executor", str, "verification.final_regression") != "host":
+            raise EvidenceError("invalid_input", "verification.final_regression.executor",
+                                "回归测试必须由宿主独立执行")
         if not commands:
             raise EvidenceError("missing_evidence", "verification.final_regression", "回归通过需要宿主真实执行记录")
         for name in commands:

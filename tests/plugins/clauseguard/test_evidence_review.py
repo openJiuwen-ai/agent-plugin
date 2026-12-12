@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).parents[3] / "plugins/clauseguard"))
 
 import pytest
 from clauseguard_evidence import bind_approval, check_approval
-from clauseguard_evidence.core import evidence_id
+from clauseguard_evidence.core import approval_blockers, evidence_id
 
 SPEC = importlib.util.spec_from_file_location("evidence_example",
     Path(__file__).parents[3] / "plugins/clauseguard/examples/standalone.py")
@@ -102,11 +102,19 @@ def test_automated_approval_needs_current_host_results_and_explained_changes():
     command = {"id": "host-1", "arguments": ["-m", "unittest"], "returncode": 0,
                "stdout": "", "stderr": "Ran 1 test\nOK", "timed_out": False,
                "truncated": False, "cancelled": False}
-    v["final_regression"] = {"status": "passed", "project_command": command}
+    v["final_regression"] = {"status": "passed", "executor": "host", "project_command": command}
     report["changes"] = [{"file": "tests/test_service.py", "before_sha256": None,
                           "after_sha256": "a" * 64, "patch": "+def test_service(): ..."}]
     approved = binding(report)
     assert check_approval(report, approved)["valid"]
+    unmarked = copy.deepcopy(report)
+    del unmarked["verification"]["final_regression"]["executor"]
+    with pytest.raises(ValueError, match="executor"):
+        binding(unmarked)
+    missing = check_approval(unmarked, approved)
+    assert not missing["valid"] and missing["status"] == "missing_evidence"
+    assert missing["fields"] == ["verification.final_regression.executor"]
+    assert approval_blockers(unmarked, source_review=False, execution_enabled=True)
     for change in ({"integrity_status": "failed"}, {"execution_requested": False},
                    {"final_regression": {**v["final_regression"], "stale": True}},
                    {"final_regression": {**v["final_regression"], "executor": "agent"}}):
@@ -144,7 +152,10 @@ def test_existing_clauseguard_digest_contract_is_unchanged():
 
 
 async def exercise_handoff(report, approval, changed):
+    from unittest.mock import patch
+
     from guarded_handoff import dispatch, handoff_agent
+    from openjiuwen.core.single_agent.rail import AgentCallbackContext
     from openjiuwen.core.single_agent import create_agent_session
 
     inbox = []
@@ -167,6 +178,14 @@ async def exercise_handoff(report, approval, changed):
         current = changed
         rejected = await dispatch(agent, owner, "request_handoff", call)
         assert rejected["blocked"] and "changes" in rejected["changed_sections"]
+        # An SDK callback failure must not turn a rejected request into a queued handoff.
+        for failure in (RuntimeError("private detail"), None):
+            with patch.object(AgentCallbackContext, "request_force_finish", side_effect=failure) as finish:
+                stopped = await dispatch(agent, owner, "request_handoff", call)
+                finish.assert_called_once()
+                assert inbox == ["R1"]
+                assert stopped["blocked"] and stopped["status"] == "changed"
+                assert "private detail" not in str(stopped)
         supplied = await dispatch(agent, owner, "request_handoff", {**call, "approval": approval})
         assert supplied["blocked"] and supplied["status"] == "invalid_input"
         outage = await dispatch(agent, owner, "request_handoff", {"review_id": "unavailable"})

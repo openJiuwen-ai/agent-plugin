@@ -5,6 +5,7 @@ import json
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+from openjiuwen.core.runner.callback import AbortError
 from openjiuwen.harness.rails.base import DeepAgentRail
 
 from ..core import check_approval
@@ -47,22 +48,30 @@ class EvidenceApprovalRail(DeepAgentRail):
 
         try:
             evidence = await reader(ctx.session, args["review_id"])
-            if evidence is None:
-                self._stop(ctx, "missing_evidence", "当前会话没有可用的审查记录。")
-                return
-            report, approval = evidence
-            result = check_approval(report, approval)
+            if evidence is not None:
+                report, approval = evidence
+                result = check_approval(report, approval)
         except Exception:
-            # The SDK may log and continue after callback errors. Stop without exposing host data.
             self._stop(ctx, "missing_evidence", "无法核对宿主记录，请先恢复证据读取。")
             return
-        if not result["valid"]:
+        if evidence is None:
+            self._stop(ctx, "missing_evidence", "当前会话没有可用的审查记录。")
+        elif not result["valid"]:
             self._stop(ctx, result["status"], "；".join(result["reasons"]),
                        **{k: result[k] for k in ("fields", "changed_sections") if k in result})
 
     @staticmethod
     def _stop(ctx, status: str, reason: str, **details) -> None:
-        ctx.request_force_finish({
+        receipt = {
             "result_type": "answer", "output": f"已停止交接。{reason}",
             "blocked": True, "status": status, **details,
-        })
+        }
+        try:
+            ctx.request_force_finish(receipt)
+            stopped = ctx.has_force_finish_request
+        except Exception:
+            stopped = False
+        if not stopped:
+            # The SDK can log ordinary callback errors and proceed. AbortError stops dispatch.
+            ctx.inputs.tool_result = receipt
+            raise AbortError(reason=receipt["output"]) from None
