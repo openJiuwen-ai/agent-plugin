@@ -41,6 +41,41 @@
       "path": "plugins/example-plugin"
     },
     {
+      "id": "proactive-evoscientist",
+      "version": "0.1.0",
+      "display_name": {
+        "zh": "EvoScientist 主动研究",
+        "en": "EvoScientist Proactive Research"
+      },
+      "display_description": {
+        "zh": "在指定会话中主动跟进值得继续的研究，结合项目记忆提炼可复用的实验做法，供研究者审阅并纳入项目。",
+        "en": "Follow up in a selected research conversation and turn lessons from the project into reusable skills for review."
+      },
+      "category": "Engineering",
+      "tags": [
+        {
+          "en": "Proactive research",
+          "zh": "主动研究"
+        },
+        {
+          "en": "Project memory",
+          "zh": "项目记忆"
+        },
+        {
+          "en": "AutoSkills",
+          "zh": "技能提炼"
+        }
+      ],
+      "capabilities": {
+        "skills": [
+          "proactive-evoscientist"
+        ],
+        "tools": [],
+        "rails": []
+      },
+      "path": "plugins/proactive-evoscientist"
+    },
+    {
       "id": "web-to-markdown",
       "version": "1.0.0",
       "display_name": {

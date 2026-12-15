@@ -1,0 +1,43 @@
+{
+  "version": "0.1.0",
+  "package_type": "plugin",
+  "id": "proactive-evoscientist",
+  "name": "EvoScientist 主动研究",
+  "description": "用 EvoScientist 跟进科研项目，在指定渠道提示值得继续的工作，并将项目经验提炼为可审阅的技能。",
+  "display_name": {
+    "zh": "EvoScientist 主动研究",
+    "en": "EvoScientist Proactive Research"
+  },
+  "display_description": {
+    "zh": "在指定会话中主动跟进值得继续的研究，结合项目记忆提炼可复用的实验做法，供研究者审阅并纳入项目。",
+    "en": "Follow up in a selected research conversation and turn lessons from the project into reusable skills for review."
+  },
+  "category": "Engineering",
+  "source": "local",
+  "default_init_input": {
+    "zh": "让 EvoScientist 在这个项目的渠道会话中主动跟进，并核对会话是否已启用。",
+    "en": "Enable proactive research follow-ups in this project's channel conversation and check its status."
+  },
+  "tags": [
+    {"en": "Proactive research", "zh": "主动研究"},
+    {"en": "Project memory", "zh": "项目记忆"},
+    {"en": "AutoSkills", "zh": "技能提炼"}
+  ],
+  "quick_inputs": [
+    {
+      "zh": "让 EvoScientist 在这个项目的渠道会话中主动跟进，并核对会话是否已启用。",
+      "en": "Enable proactive research follow-ups in this project's channel conversation and check its status."
+    },
+    {
+      "zh": "从最近的实验记录中提炼可复用的做法，生成一份待审的项目技能提案。",
+      "en": "Distill a reusable procedure from recent experiment records and prepare a project skill proposal for review."
+    },
+    {
+      "zh": "查看这份技能提案的内容，核对它适用的实验条件，再决定是否装入项目。",
+      "en": "Review this proposed skill and its experimental conditions before deciding whether to install it in the project."
+    }
+  ],
+  "skills": [
+    {"dir": "./skills/proactive-evoscientist", "mode": "auto_list"}
+  ]
+}
