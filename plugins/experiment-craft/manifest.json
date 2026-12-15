@@ -1,0 +1,55 @@
+{
+  "version": "1.0.0",
+  "package_type": "plugin",
+  "id": "experiment-craft",
+  "name": "实验诊断与迭代",
+  "description": "对比可复现的正常与异常实验，每次检验一个原因，记录条件、结果与下一步验证方法。",
+  "display_name": {
+    "en": "Experiment Craft",
+    "zh": "实验诊断与迭代"
+  },
+  "display_description": {
+    "en": "Diagnose failing experiments by comparing working and failing runs and testing one hypothesis at a time.",
+    "zh": "对比可复现的正常与异常实验，每次检验一个原因，记录条件、结果与下一步验证方法。"
+  },
+  "category": "Engineering",
+  "source": "local",
+  "default_init_input": {
+    "zh": "帮我查明这次训练为何不收敛。",
+    "en": "Investigate why this training run failed to converge."
+  },
+  "tags": [
+    {
+      "en": "Debugging",
+      "zh": "调试"
+    },
+    {
+      "en": "Experiments",
+      "zh": "实验"
+    },
+    {
+      "en": "Logging",
+      "zh": "记录"
+    }
+  ],
+  "quick_inputs": [
+    {
+      "zh": "帮我查明这次训练为何不收敛。",
+      "en": "Investigate why this training run failed to converge."
+    },
+    {
+      "zh": "比较这两次实验，找出最该先验证的变化。",
+      "en": "Compare these two runs and suggest one change to test first."
+    },
+    {
+      "zh": "把失败和下一步验证写成实验日志。",
+      "en": "Turn the failure and the next check into an experiment log."
+    }
+  ],
+  "skills": [
+    {
+      "dir": "./skills/experiment-craft",
+      "mode": "auto_list"
+    }
+  ]
+}

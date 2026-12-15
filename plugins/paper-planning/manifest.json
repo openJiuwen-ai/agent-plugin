@@ -1,0 +1,55 @@
+{
+  "version": "1.0.0",
+  "package_type": "plugin",
+  "id": "paper-planning",
+  "name": "论文规划",
+  "description": "围绕论文的核心主张安排叙事、实验和图表，把缺失证据及投稿前的工作写进可执行的计划。",
+  "display_name": {
+    "en": "Paper Planning",
+    "zh": "论文规划"
+  },
+  "display_description": {
+    "en": "Plan the paper's research claim, outline, evidence, figures and submission schedule before drafting.",
+    "zh": "围绕论文的核心主张安排叙事、实验和图表，把缺失证据及投稿前的工作写进可执行的计划。"
+  },
+  "category": "Engineering",
+  "source": "local",
+  "default_init_input": {
+    "zh": "根据这些初步结果拟一份论文提纲。",
+    "en": "Build a paper outline from these preliminary results."
+  },
+  "tags": [
+    {
+      "en": "Planning",
+      "zh": "规划"
+    },
+    {
+      "en": "Manuscript",
+      "zh": "论文"
+    },
+    {
+      "en": "Evidence",
+      "zh": "证据"
+    }
+  ],
+  "quick_inputs": [
+    {
+      "zh": "根据这些初步结果拟一份论文提纲。",
+      "en": "Build a paper outline from these preliminary results."
+    },
+    {
+      "zh": "检查这项贡献还缺哪些基线和消融实验。",
+      "en": "Identify missing baselines and ablations for this claim."
+    },
+    {
+      "zh": "把论文图表与截稿前四周的任务排好。",
+      "en": "Plan the figures and the four weeks before submission."
+    }
+  ],
+  "skills": [
+    {
+      "dir": "./skills/paper-planning",
+      "mode": "auto_list"
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "version": "1.0.0",
+  "package_type": "plugin",
+  "id": "experiment-pipeline",
+  "name": "科研实验流程",
+  "description": "从复现基线开始，依次完成调参、方法验证与消融实验，为每一阶段记录预算、结果和通过条件。",
+  "display_name": {
+    "en": "Experiment Pipeline",
+    "zh": "科研实验流程"
+  },
+  "display_description": {
+    "en": "Move from baseline reproduction through tuning, method validation and ablation with explicit stage criteria.",
+    "zh": "从复现基线开始，依次完成调参、方法验证与消融实验，为每一阶段记录预算、结果和通过条件。"
+  },
+  "category": "Engineering",
+  "source": "local",
+  "default_init_input": {
+    "zh": "把这份方案落实为从基线到消融的实验。",
+    "en": "Run this proposal from baseline reproduction to ablation."
+  },
+  "tags": [
+    {
+      "en": "Experiments",
+      "zh": "实验"
+    },
+    {
+      "en": "Baselines",
+      "zh": "基线"
+    },
+    {
+      "en": "Ablation",
+      "zh": "消融"
+    }
+  ],
+  "quick_inputs": [
+    {
+      "zh": "把这份方案落实为从基线到消融的实验。",
+      "en": "Run this proposal from baseline reproduction to ablation."
+    },
+    {
+      "zh": "复现基线并检查是否达到了调参条件。",
+      "en": "Reproduce the baseline and check readiness for tuning."
+    },
+    {
+      "zh": "根据已有结果安排剩余消融实验。",
+      "en": "Plan the remaining ablations from these results."
+    }
+  ],
+  "skills": [
+    {
+      "dir": "./skills/experiment-pipeline",
+      "mode": "auto_list"
+    }
+  ]
+}

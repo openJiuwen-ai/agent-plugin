@@ -1,0 +1,55 @@
+{
+  "version": "2.1.2",
+  "package_type": "plugin",
+  "id": "research-ideation",
+  "name": "科研选题与提案",
+  "description": "以文献和既有经验为依据，从多个角度迭代三个研究方向，比较新颖性与可行性并形成研究提案。",
+  "display_name": {
+    "en": "Research Ideation",
+    "zh": "科研选题与提案"
+  },
+  "display_description": {
+    "en": "Ground candidate ideas in the literature, compare three refined directions and expand the selected idea into a proposal.",
+    "zh": "以文献和既有经验为依据，从多个角度迭代三个研究方向，比较新颖性与可行性并形成研究提案。"
+  },
+  "category": "Engineering",
+  "source": "local",
+  "default_init_input": {
+    "zh": "基于这些论文提出三个可验证的研究方向。",
+    "en": "Use these papers to propose three testable directions."
+  },
+  "tags": [
+    {
+      "en": "Ideation",
+      "zh": "选题"
+    },
+    {
+      "en": "Literature",
+      "zh": "文献"
+    },
+    {
+      "en": "Proposal",
+      "zh": "提案"
+    }
+  ],
+  "quick_inputs": [
+    {
+      "zh": "基于这些论文提出三个可验证的研究方向。",
+      "en": "Use these papers to propose three testable directions."
+    },
+    {
+      "zh": "从新颖性与可行性比较这三个候选方案。",
+      "en": "Compare the novelty and feasibility of these three ideas."
+    },
+    {
+      "zh": "把选定方向展开成含验证计划的研究提案。",
+      "en": "Expand the selected idea into a proposal with a validation plan."
+    }
+  ],
+  "skills": [
+    {
+      "dir": "./skills/research-ideation",
+      "mode": "auto_list"
+    }
+  ]
+}

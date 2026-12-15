@@ -1,0 +1,55 @@
+{
+  "version": "1.0.2",
+  "package_type": "plugin",
+  "id": "academic-slides",
+  "name": "学术报告幻灯片",
+  "description": "从论文或实验结果提炼学术报告的主线，为每页安排论点和图表，制作幻灯片并准备答辩问题。",
+  "display_name": {
+    "en": "Academic Slides",
+    "zh": "学术报告幻灯片"
+  },
+  "display_description": {
+    "en": "Turn a manuscript or research results into a timed talk, a PowerPoint deck and a rehearsal plan.",
+    "zh": "从论文或实验结果提炼学术报告的主线，为每页安排论点和图表，制作幻灯片并准备答辩问题。"
+  },
+  "category": "Design",
+  "source": "local",
+  "default_init_input": {
+    "zh": "把这篇论文整理成十五分钟的会议报告。",
+    "en": "Turn this paper into a fifteen-minute conference talk."
+  },
+  "tags": [
+    {
+      "en": "Presentation",
+      "zh": "演讲"
+    },
+    {
+      "en": "Slides",
+      "zh": "幻灯片"
+    },
+    {
+      "en": "Research",
+      "zh": "科研"
+    }
+  ],
+  "quick_inputs": [
+    {
+      "zh": "把这篇论文整理成十五分钟的会议报告。",
+      "en": "Turn this paper into a fifteen-minute conference talk."
+    },
+    {
+      "zh": "帮我压缩组会幻灯片，保留关键实验。",
+      "en": "Shorten my lab talk while keeping the key experiments."
+    },
+    {
+      "zh": "为这场答辩准备备份页和提问。",
+      "en": "Prepare backup slides and questions for this defense."
+    }
+  ],
+  "skills": [
+    {
+      "dir": "./skills/academic-slides",
+      "mode": "auto_list"
+    }
+  ]
+}

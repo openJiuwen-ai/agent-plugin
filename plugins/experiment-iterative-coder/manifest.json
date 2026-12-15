@@ -1,0 +1,55 @@
+{
+  "version": "1.0.0",
+  "package_type": "plugin",
+  "id": "experiment-iterative-coder",
+  "name": "实验代码迭代",
+  "description": "把研究代码任务分成可验证的阶段，结合静态检查和测试反馈逐轮修改，保留每次尝试的结果。",
+  "display_name": {
+    "en": "Experiment Iterative Coder",
+    "zh": "实验代码迭代"
+  },
+  "display_description": {
+    "en": "Refine research code in bounded iterations using lint, tests and a log of changes and results.",
+    "zh": "把研究代码任务分成可验证的阶段，结合静态检查和测试反馈逐轮修改，保留每次尝试的结果。"
+  },
+  "category": "Engineering",
+  "source": "local",
+  "default_init_input": {
+    "zh": "迭代改进这个数据加载器，每轮运行测试。",
+    "en": "Refine this data loader and run tests at each iteration."
+  },
+  "tags": [
+    {
+      "en": "Code",
+      "zh": "代码"
+    },
+    {
+      "en": "Tests",
+      "zh": "测试"
+    },
+    {
+      "en": "Experiments",
+      "zh": "实验"
+    }
+  ],
+  "quick_inputs": [
+    {
+      "zh": "迭代改进这个数据加载器，每轮运行测试。",
+      "en": "Refine this data loader and run tests at each iteration."
+    },
+    {
+      "zh": "用 lint 和现有用例验证这次实验重构。",
+      "en": "Check this experimental refactor with lint and existing tests."
+    },
+    {
+      "zh": "按阶段补全实现并记录每轮失败原因。",
+      "en": "Implement the stages and log what failed at each iteration."
+    }
+  ],
+  "skills": [
+    {
+      "dir": "./skills/experiment-iterative-coder",
+      "mode": "auto_list"
+    }
+  ]
+}

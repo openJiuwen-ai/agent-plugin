@@ -1,0 +1,55 @@
+{
+  "version": "1.1.0",
+  "package_type": "plugin",
+  "id": "paper-rebuttal",
+  "name": "论文审稿意见回复",
+  "description": "把审稿意见拆成可回应的问题，优先处理影响录用的质疑，为每条回复配上证据和具体修改。",
+  "display_name": {
+    "en": "Paper Rebuttal",
+    "zh": "论文审稿意见回复"
+  },
+  "display_description": {
+    "en": "Prioritize reviewer concerns and draft a response with evidence, concessions and concrete revisions.",
+    "zh": "把审稿意见拆成可回应的问题，优先处理影响录用的质疑，为每条回复配上证据和具体修改。"
+  },
+  "category": "Engineering",
+  "source": "local",
+  "default_init_input": {
+    "zh": "根据三位审稿人的意见起草逐条回复。",
+    "en": "Draft a point-by-point response to the three reviewers."
+  },
+  "tags": [
+    {
+      "en": "Peer review",
+      "zh": "同行评审"
+    },
+    {
+      "en": "Rebuttal",
+      "zh": "审稿回复"
+    },
+    {
+      "en": "Evidence",
+      "zh": "证据"
+    }
+  ],
+  "quick_inputs": [
+    {
+      "zh": "根据三位审稿人的意见起草逐条回复。",
+      "en": "Draft a point-by-point response to the three reviewers."
+    },
+    {
+      "zh": "把这份 rebuttal 压缩到会议字数限制内。",
+      "en": "Shorten this rebuttal to the venue's word limit."
+    },
+    {
+      "zh": "标出哪些回复需要补实验支持。",
+      "en": "Identify which responses need experimental support."
+    }
+  ],
+  "skills": [
+    {
+      "dir": "./skills/paper-rebuttal",
+      "mode": "auto_list"
+    }
+  ]
+}

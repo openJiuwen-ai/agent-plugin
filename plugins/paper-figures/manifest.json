@@ -1,0 +1,55 @@
+{
+  "version": "0.1.2",
+  "package_type": "plugin",
+  "id": "paper-figures",
+  "name": "科研数据制图",
+  "description": "根据表格数据和作图要求编写图形规格，通过可复现的脚本生成论文插图，核查坐标轴和输出文件。",
+  "display_name": {
+    "en": "Paper Figures",
+    "zh": "科研数据制图"
+  },
+  "display_description": {
+    "en": "Turn tabular data into a figure specification, a reproducible matplotlib script and a checked PNG.",
+    "zh": "根据表格数据和作图要求编写图形规格，通过可复现的脚本生成论文插图，核查坐标轴和输出文件。"
+  },
+  "category": "Design",
+  "source": "local",
+  "default_init_input": {
+    "zh": "用这个 CSV 绘制带对数坐标的折线图。",
+    "en": "Plot this CSV as a line chart with a logarithmic axis."
+  },
+  "tags": [
+    {
+      "en": "Visualization",
+      "zh": "可视化"
+    },
+    {
+      "en": "Matplotlib",
+      "zh": "科研制图"
+    },
+    {
+      "en": "PNG",
+      "zh": "图像"
+    }
+  ],
+  "quick_inputs": [
+    {
+      "zh": "用这个 CSV 绘制带对数坐标的折线图。",
+      "en": "Plot this CSV as a line chart with a logarithmic axis."
+    },
+    {
+      "zh": "按实验条件绘制热图并保存绘图脚本。",
+      "en": "Create a heatmap by experiment condition and save the plotting script."
+    },
+    {
+      "zh": "检查这张 PNG 和代码是否符合绘图规格。",
+      "en": "Check this PNG and script against the figure specification."
+    }
+  ],
+  "skills": [
+    {
+      "dir": "./skills/paper-figures",
+      "mode": "auto_list"
+    }
+  ]
+}

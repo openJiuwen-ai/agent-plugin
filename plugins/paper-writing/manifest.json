@@ -1,0 +1,55 @@
+{
+  "version": "1.0.2",
+  "package_type": "plugin",
+  "id": "paper-writing",
+  "name": "学术论文写作",
+  "description": "根据已有研究材料逐节起草论文，组织方法、实验和相关工作，结合 LaTeX 模板核查论点与证据。",
+  "display_name": {
+    "en": "Paper Writing",
+    "zh": "学术论文写作"
+  },
+  "display_description": {
+    "en": "Draft a research paper section by section from verified results using a structured writing process and LaTeX assets.",
+    "zh": "根据已有研究材料逐节起草论文，组织方法、实验和相关工作，结合 LaTeX 模板核查论点与证据。"
+  },
+  "category": "Engineering",
+  "source": "local",
+  "default_init_input": {
+    "zh": "根据这些实验结果起草论文的实验章节。",
+    "en": "Draft the experiments section from these results."
+  },
+  "tags": [
+    {
+      "en": "Writing",
+      "zh": "写作"
+    },
+    {
+      "en": "LaTeX",
+      "zh": "排版"
+    },
+    {
+      "en": "Manuscript",
+      "zh": "论文"
+    }
+  ],
+  "quick_inputs": [
+    {
+      "zh": "根据这些实验结果起草论文的实验章节。",
+      "en": "Draft the experiments section from these results."
+    },
+    {
+      "zh": "把这个方法草案组织成结构清晰的正文。",
+      "en": "Turn this method outline into a structured section."
+    },
+    {
+      "zh": "用提供的模板搭建论文并写出摘要初稿。",
+      "en": "Use the template to start the paper and draft its abstract."
+    }
+  ],
+  "skills": [
+    {
+      "dir": "./skills/paper-writing",
+      "mode": "auto_list"
+    }
+  ]
+}
