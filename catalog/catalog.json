@@ -2,6 +2,41 @@
   "schema_version": 1,
   "plugins": [
     {
+      "id": "evoscientist-research",
+      "version": "0.1.1",
+      "display_name": {
+        "zh": "EvoScientist DeepResearch 多智能体协作自进化",
+        "en": "EvoScientist Multi-Agent DeepResearch"
+      },
+      "display_description": {
+        "zh": "让多个科研智能体协作检索文献、执行实验，并根据阶段结果修订计划，返回参与记录、实验产物和验收结论。",
+        "en": "Delegate research to specialists, revise the plan from experimental feedback, and inspect the observed roles, evidence, and rubric verdict."
+      },
+      "category": "Engineering",
+      "tags": [
+        {
+          "en": "Deep Research",
+          "zh": "深度研究"
+        },
+        {
+          "en": "Multi-agent collaboration",
+          "zh": "多智能体协作"
+        },
+        {
+          "en": "Self-evolution",
+          "zh": "自进化"
+        }
+      ],
+      "capabilities": {
+        "skills": [
+          "evoscientist-research"
+        ],
+        "tools": [],
+        "rails": []
+      },
+      "path": "plugins/evoscientist-research"
+    },
+    {
       "id": "example-plugin",
       "version": "1.0.0",
       "display_name": {
