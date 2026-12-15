@@ -17,6 +17,7 @@ JiuwenSwarm（九问蜂群）**官方 plugin 插件包集合仓**：对应 Hub �
 <!-- catalog:begin -->
 | 插件 | 版本 | 分类 | 能力组成 | 简介 |
 | --- | --- | --- | --- | --- |
+| [clauseguard](./plugins/clauseguard) | 0.2.1 | Engineering | 1 skill + 1 tool + 1 rail | 智能体将补丁交给人确认前，核对源码、条款和测试结果。证据变化或缺失时，停止交接并说明原因。 |
 | [example-plugin](./plugins/example-plugin) | 1.0.0 | Engineering | 1 skill + 1 tool + 1 rail | 官方参考插件：用 skill 指导、tool 执行、rail 监听三类组件演示插件包的标准写法。 |
 | [web-to-markdown](./plugins/web-to-markdown) | 1.0.0 | Engineering | 1 skill + 1 tool | 把网页正文抓取并转换为结构化 Markdown 笔记，支持保存与二次编辑，适合知识整理与收藏归档。 |
 <!-- catalog:end -->
