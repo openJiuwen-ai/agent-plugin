@@ -1,0 +1,52 @@
+{
+  "version": "0.1.0",
+  "package_type": "plugin",
+  "id": "swarmrsi",
+  "name": "SwarmRSI 科研智能体群",
+  "description": "运行 SwarmRSI 科研智能体群实验，追踪共享研究图中的假设与程序，并核对各次运行的改进证据。",
+  "display_name": {
+    "zh": "SwarmRSI 科研智能体群",
+    "en": "SwarmRSI Scientific Agent Swarm"
+  },
+  "display_description": {
+    "zh": "用共享研究图指导多智能体修订假设、重组程序，运行科研基准实验，并核对新程序超越参考方法的证据。",
+    "en": "Run scientific agent swarms that revise hypotheses and recombine programs, then check which runs produced evidence of improvement."
+  },
+  "category": "Engineering",
+  "source": "local",
+  "default_init_input": {
+    "zh": "用 SwarmRSI 检查这份实验配置，告诉我能否开始搜索。",
+    "en": "Check this SwarmRSI experiment configuration and tell me whether the search is ready to start."
+  },
+  "tags": [
+    {"en": "Agent swarms", "zh": "智能体群"},
+    {"en": "Recursive self-improvement", "zh": "递归自改进"},
+    {"en": "Scientific benchmarks", "zh": "科研基准"}
+  ],
+  "quick_inputs": [
+    {
+      "zh": "用 SwarmRSI 检查这份实验配置，告诉我能否开始搜索。",
+      "en": "Check this SwarmRSI experiment configuration and tell me whether the search is ready to start."
+    },
+    {
+      "zh": "按这份配置运行 SwarmRSI，记录本轮实验的状态和输出目录。",
+      "en": "Run SwarmRSI with this configuration and record the experiment status and output directory."
+    },
+    {
+      "zh": "比较这几次 SwarmRSI 运行，列出哪些新程序超过了参考分数，哪些还缺少证据。",
+      "en": "Compare these SwarmRSI runs and identify which new programs beat their reference and which still lack evidence."
+    }
+  ],
+  "skills": [{"dir": "./skills/swarmrsi", "mode": "auto_list"}],
+  "tools": [
+    {
+      "file": "tools/swarmrsi_report_tool.py",
+      "class": "SwarmRSIReportTool",
+      "display_name": {"zh": "SwarmRSI 实验报告", "en": "SwarmRSI Run Report"},
+      "display_description": {
+        "zh": "读取本地运行目录，按上游证据规则核对实验状态、参考分数与新程序的改进。",
+        "en": "Read local run directories and check delivery status, reference scores, and new-program wins against upstream evidence."
+      }
+    }
+  ]
+}
