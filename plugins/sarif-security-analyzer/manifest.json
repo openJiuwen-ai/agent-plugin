@@ -1,0 +1,70 @@
+{
+  "version": "1.0.0",
+  "package_type": "plugin",
+  "id": "sarif-security-analyzer",
+  "name": "SARIF 与 Semgrep 安全报告分析器",
+  "description": "离线解析 SARIF v2.1.0 与 Semgrep JSON 静态分析报告，按严重度与 CWE 去重分诊并生成修复优先级清单。",
+  "display_name": {
+    "en": "SARIF & Semgrep Security Analyzer",
+    "zh": "SARIF 与 Semgrep 安全分析器"
+  },
+  "display_description": {
+    "en": "Offline parser for SARIF v2.1.0 and Semgrep JSON reports with deduplication, CWE grouping, and Markdown triage output.",
+    "zh": "离线解析 SARIF v2.1.0 与 Semgrep JSON 报告，自动去重、聚合 CWE 并输出修复清单。"
+  },
+  "category": "Engineering",
+  "source": "local",
+  "avatar": "",
+  "default_init_input": {
+    "zh": "分析这份 SARIF 或 Semgrep 扫描报告，按严重度去重并输出修复优先级清单",
+    "en": "Analyze this SARIF or Semgrep security report, deduplicate findings, and output a prioritized triage list"
+  },
+  "tags": [
+    {
+      "en": "Security",
+      "zh": "安全审计"
+    },
+    {
+      "en": "SARIF",
+      "zh": "SARIF"
+    },
+    {
+      "en": "Semgrep",
+      "zh": "Semgrep"
+    }
+  ],
+  "quick_inputs": [
+    {
+      "zh": "分析这份 SARIF 或 Semgrep 扫描报告，按严重度去重并输出修复优先级清单",
+      "en": "Analyze this SARIF or Semgrep security report, deduplicate findings, and output a prioritized triage list"
+    },
+    {
+      "zh": "过滤出这份静态扫描结果中的 High 和 Critical 级别漏洞并按 CWE 分类",
+      "en": "Filter High and Critical findings from this static scan report and group them by CWE"
+    },
+    {
+      "zh": "把 Semgrep JSON 结果整理成可交付的漏洞修复待办表格",
+      "en": "Convert this Semgrep JSON output into a deliverable remediation backlog table"
+    }
+  ],
+  "skills": [
+    {
+      "dir": "./skills/sarif-security-analyzer",
+      "mode": "all"
+    }
+  ],
+  "tools": [
+    {
+      "file": "tools/sarif_analyzer_tool.py",
+      "class": "SarifAnalyzerTool",
+      "display_name": {
+        "en": "SARIF & Semgrep Analyzer Tool",
+        "zh": "SARIF / Semgrep 报告分析工具"
+      },
+      "display_description": {
+        "en": "Parses SARIF v2.1.0 or Semgrep JSON from text or file, deduplicates findings, and returns structured triage data.",
+        "zh": "解析文本或文件中的 SARIF v2.1.0 / Semgrep JSON，去重统计严重度与 CWE，并生成分诊报告。"
+      }
+    }
+  ]
+}
