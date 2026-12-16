@@ -49,7 +49,7 @@
       },
       "display_description": {
         "en": "Offline auditor for raw HTTP headers, Set-Cookie flags, CORS policy, and JWT tokens with secret masking.",
-        "zh": "离线审计 HTTP 安全响应头、Cookie 属性、CORS 策略与 JWT 令牌，自动脱敏并输出修复建议。"
+        "zh": "离线审计 HTTP 安全头、Cookie、CORS 与 JWT，自动脱敏凭据并输出修复建议。"
       },
       "category": "Engineering",
       "tags": [

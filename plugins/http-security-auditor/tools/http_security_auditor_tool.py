@@ -22,6 +22,7 @@ _MAX_INPUT_BYTES = 512 * 1024  # 512KB
 _SENSITIVE_HEADERS = frozenset(
     {"authorization", "proxy-authorization", "cookie", "x-api-key", "x-auth-token"}
 )
+_SENSITIVE_JWT_KEYS = frozenset({"password", "secret", "private_key", "credit_card"})
 _SENSITIVE_QUERY_KEYS = frozenset(
     {"token", "access_token", "api_key", "apikey", "secret", "password", "passwd", "pwd", "jwt"}
 )
@@ -35,11 +36,25 @@ _SEVERITY_RANK = {"critical": 4, "high": 3, "medium": 2, "low": 1, "info": 0}
 
 
 def _mask_secret(value: str) -> str:
-    """保留极短前后缀用于排障，隐藏中间敏感内容。"""
+    """隐藏敏感凭据；短凭据全量打码，长凭据仅保留极短前后缀。"""
     stripped = value.strip()
-    if len(stripped) <= 10:
+    if len(stripped) <= 12:
         return "***"
-    return f"{stripped[:4]}...{stripped[-3:]}"
+    return f"{stripped[:3]}...{stripped[-2:]}"
+
+
+def _mask_set_cookie(value: str) -> str:
+    """保留 Set-Cookie 名称与安全属性，脱敏 Cookie 值部分。"""
+    parts = value.split(";")
+    first = parts[0]
+    if "=" in first:
+        cookie_name, cookie_val = first.split("=", 1)
+        masked_first = f"{cookie_name.strip()}={_mask_secret(cookie_val)}"
+    else:
+        masked_first = "***"
+    if len(parts) == 1:
+        return masked_first
+    return ";".join([masked_first, *parts[1:]])
 
 
 def _b64url_decode_json(segment: str) -> tuple[dict[str, Any] | None, str | None]:
@@ -114,7 +129,7 @@ def audit_jwt(token: str) -> tuple[dict[str, Any], list[dict[str, str]]]:
                 "remediation": "为所有访问令牌设置较短的 exp 过期时间并配合刷新机制。",
             }
         )
-    for sensitive_key in ("password", "secret", "private_key", "credit_card"):
+    for sensitive_key in sorted(_SENSITIVE_JWT_KEYS):
         if sensitive_key in {k.lower() for k in payload}:
             findings.append(
                 {
@@ -127,7 +142,7 @@ def audit_jwt(token: str) -> tuple[dict[str, Any], list[dict[str, str]]]:
             )
 
     safe_payload = {
-        k: ("***" if k.lower() in {"password", "secret", "private_key"} else v)
+        k: ("***" if k.lower() in _SENSITIVE_JWT_KEYS else v)
         for k, v in payload.items()
     }
     return (
@@ -152,19 +167,15 @@ def _parse_raw_http(raw_http: str) -> dict[str, Any]:
     start_line = lines[0].strip()
     headers: list[tuple[str, str]] = []
     kind = "unknown"
-    status_code: int | None = None
-    method: str | None = None
     target: str | None = None
 
     resp_match = _RESPONSE_STATUS_RE.match(start_line)
     req_match = _REQUEST_LINE_RE.match(start_line)
     if resp_match:
         kind = "response"
-        status_code = int(resp_match.group(1))
         header_lines = lines[1:]
     elif req_match:
         kind = "request"
-        method = req_match.group(1).upper()
         target = req_match.group(2)
         header_lines = lines[1:]
     else:
@@ -174,7 +185,8 @@ def _parse_raw_http(raw_http: str) -> dict[str, Any]:
         if ":" not in line:
             continue
         name, value = line.split(":", 1)
-        headers.append((name.strip(), value.strip()))
+        if name.strip():
+            headers.append((name.strip(), value.strip()))
 
     if kind == "unknown" and headers:
         header_names = {k.lower() for k, _ in headers}
@@ -188,8 +200,6 @@ def _parse_raw_http(raw_http: str) -> dict[str, Any]:
     return {
         "kind": kind,
         "start_line": start_line,
-        "status_code": status_code,
-        "method": method,
         "target": target,
         "headers": headers,
     }
@@ -346,10 +356,11 @@ def _render_markdown(
         ]
     )
     for item in findings:
-        ev = item["evidence"].replace("|", "\\|")
-        fix = item["remediation"].replace("|", "\\|")
+        title = item["title"].replace("|", "\\|").replace("\n", " ")
+        ev = item["evidence"].replace("|", "\\|").replace("\n", " ")
+        fix = item["remediation"].replace("|", "\\|").replace("\n", " ")
         lines.append(
-            f"| {item['severity'].upper()} | {item['category']} | {item['title']} | {ev} | {fix} |"
+            f"| {item['severity'].upper()} | {item['category']} | {title} | {ev} | {fix} |"
         )
     return "\n".join(lines)
 
@@ -405,8 +416,19 @@ class HttpSecurityAuditorTool(Tool):
         if has_http:
             parsed = _parse_raw_http(raw_http)
             message_kind = parsed["kind"]
+            if message_kind == "unknown":
+                return {
+                    "success": False,
+                    "error": "无法解析为合法的 HTTP 请求或响应报文（未检测到有效起始行或头部）",
+                }
             for name, value in parsed["headers"]:
-                safe_val = _mask_secret(value) if name.lower() in _SENSITIVE_HEADERS else value
+                lname = name.lower()
+                if lname == "set-cookie":
+                    safe_val = _mask_set_cookie(value)
+                elif lname in _SENSITIVE_HEADERS:
+                    safe_val = _mask_secret(value)
+                else:
+                    safe_val = value
                 masked_headers.append({"name": name, "value": safe_val})
             if message_kind == "response":
                 findings.extend(_audit_response_headers(parsed["headers"]))
