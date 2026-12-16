@@ -221,6 +221,53 @@ def test_nonexistent_file_degrades(monkeypatch, tmp_path: Path):
     assert res["success"] is False
 
 
+def test_oversized_content_and_max_findings_truncation(monkeypatch):
+    mod = _load_tool_module(monkeypatch)
+    tool = mod.SarifAnalyzerTool()
+
+    oversized = "a" * (mod._MAX_REPORT_BYTES + 1)
+    over_res = asyncio.run(tool.invoke({"content": oversized}))
+    assert over_res["success"] is False
+    assert "10MB" in over_res["error"]
+
+    capped_res = asyncio.run(
+        tool.invoke({"content": json.dumps(_sample_sarif()), "max_findings": 1})
+    )
+    assert capped_res["success"] is True
+    assert capped_res["summary"]["dedup_count"] == 2
+    assert capped_res["summary"]["returned_count"] == 1
+    assert len(capped_res["findings"]) == 1
+
+
+def test_malformed_nested_json_and_locationless_findings(monkeypatch):
+    mod = _load_tool_module(monkeypatch)
+    tool = mod.SarifAnalyzerTool()
+
+    malformed_sarif = {
+        "runs": [
+            {
+                "tool": "not-a-dict",
+                "results": [
+                    {"ruleId": "r1", "message": {"text": "First locationless finding"}, "locations": ["bad"]},
+                    {"ruleId": "r1", "message": {"text": "Second distinct finding"}, "locations": []},
+                ],
+            }
+        ]
+    }
+    res = asyncio.run(tool.invoke({"content": json.dumps(malformed_sarif)}))
+    assert res["success"] is True
+    assert res["summary"]["dedup_count"] == 2
+
+    malformed_semgrep = {
+        "results": [
+            {"check_id": "sg1", "path": "a.py", "start": {"line": "not-an-int"}, "extra": "bad"}
+        ]
+    }
+    sg_res = asyncio.run(tool.invoke({"content": json.dumps(malformed_semgrep)}))
+    assert sg_res["success"] is True
+    assert sg_res["findings"][0]["start_line"] == 0
+
+
 def test_tool_is_real_openjiuwen_tool(monkeypatch):
     pytest.importorskip("openjiuwen")
     from openjiuwen.core.foundation.tool import Tool

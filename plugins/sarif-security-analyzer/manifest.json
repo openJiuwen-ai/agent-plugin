@@ -10,7 +10,7 @@
   },
   "display_description": {
     "en": "Offline parser for SARIF v2.1.0 and Semgrep JSON reports with deduplication, CWE grouping, and Markdown triage output.",
-    "zh": "离线解析 SARIF v2.1.0 与 Semgrep JSON 报告，自动去重、聚合 CWE 并输出修复清单。"
+    "zh": "离线解析 SARIF 与 Semgrep 报告，自动去重、聚合 CWE 并生成修复优先级清单。"
   },
   "category": "Engineering",
   "source": "local",

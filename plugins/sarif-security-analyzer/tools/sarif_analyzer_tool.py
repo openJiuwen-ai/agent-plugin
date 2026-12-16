@@ -71,12 +71,34 @@ def normalize_severity(raw: Any, security_score: Any = None) -> str:
     return _SEVERITY_ALIASES.get(text, "medium" if text else "info")
 
 
+def _as_dict(value: Any) -> dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
+def _as_list(value: Any) -> list[Any]:
+    return value if isinstance(value, list) else []
+
+
+def _as_int(value: Any, default: int = 0) -> int:
+    if isinstance(value, bool):
+        return default
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
 def _extract_cwes(*values: Any) -> list[str]:
-    """从规则标签、metadata 或文本中提取并去重标准 CWE 编号。"""
+    """从规则标签、metadata 或文本中迭代提取并去重标准 CWE 编号（防深层嵌套 RecursionError）。"""
     found: list[str] = []
     seen: set[str] = set()
+    stack: list[Any] = list(values)
+    visited_steps = 0
+    max_steps = 5000
 
-    def _walk(item: Any) -> None:
+    while stack and visited_steps < max_steps:
+        visited_steps += 1
+        item = stack.pop()
         if isinstance(item, str):
             for match in _CWE_RE.findall(item):
                 code = match.upper()
@@ -84,14 +106,9 @@ def _extract_cwes(*values: Any) -> list[str]:
                     seen.add(code)
                     found.append(code)
         elif isinstance(item, (list, tuple, set)):
-            for child in item:
-                _walk(child)
+            stack.extend(reversed(list(item)))
         elif isinstance(item, dict):
-            for child in item.values():
-                _walk(child)
-
-    for value in values:
-        _walk(value)
+            stack.extend(reversed(list(item.values())))
     return found
 
 
@@ -99,54 +116,54 @@ def _parse_sarif(payload: dict[str, Any]) -> tuple[list[str], list[dict[str, Any
     """解析 SARIF v2.1.0 文档。"""
     tools: list[str] = []
     findings: list[dict[str, Any]] = []
-    runs = payload.get("runs")
-    if not isinstance(runs, list):
-        return tools, findings
+    runs = _as_list(payload.get("runs"))
 
     for run in runs:
         if not isinstance(run, dict):
             continue
-        driver = (run.get("tool") or {}).get("driver") or {}
+        driver = _as_dict(_as_dict(run.get("tool")).get("driver"))
         tool_name = str(driver.get("name") or "unknown-sarif-tool").strip()
         if tool_name and tool_name not in tools:
             tools.append(tool_name)
 
         rule_index: dict[str, dict[str, Any]] = {}
-        for rule in driver.get("rules") or []:
+        for rule in _as_list(driver.get("rules")):
             if isinstance(rule, dict) and rule.get("id"):
                 rule_index[str(rule["id"])] = rule
 
-        for result in run.get("results") or []:
+        for result in _as_list(run.get("results")):
             if not isinstance(result, dict):
                 continue
             rule_id = str(result.get("ruleId") or "unknown-rule").strip()
-            rule_meta = rule_index.get(rule_id, {})
-            rule_props = rule_meta.get("properties") or {}
-            res_props = result.get("properties") or {}
+            rule_meta = _as_dict(rule_index.get(rule_id))
+            rule_props = _as_dict(rule_meta.get("properties"))
+            res_props = _as_dict(result.get("properties"))
 
-            score = res_props.get("security-severity") or rule_props.get("security-severity")
-            default_level = (rule_meta.get("defaultConfiguration") or {}).get("level")
+            score = res_props.get("security-severity")
+            if score is None:
+                score = rule_props.get("security-severity")
+            default_level = _as_dict(rule_meta.get("defaultConfiguration")).get("level")
             severity = normalize_severity(result.get("level") or default_level, score)
 
-            message_obj = result.get("message") or {}
+            message_obj = _as_dict(result.get("message"))
+            short_desc = _as_dict(rule_meta.get("shortDescription"))
             message = str(
                 message_obj.get("text")
                 or message_obj.get("markdown")
-                or (rule_meta.get("shortDescription") or {}).get("text")
+                or short_desc.get("text")
                 or ""
             ).strip()
 
             file_path = "<unknown>"
             start_line = 0
-            locations = result.get("locations") or []
-            if isinstance(locations, list) and locations:
-                phys = (locations[0] or {}).get("physicalLocation") or {}
-                artifact = phys.get("artifactLocation") or {}
-                region = phys.get("region") or {}
+            locations = _as_list(result.get("locations"))
+            if locations:
+                phys = _as_dict(_as_dict(locations[0]).get("physicalLocation"))
+                artifact = _as_dict(phys.get("artifactLocation"))
+                region = _as_dict(phys.get("region"))
                 if artifact.get("uri"):
                     file_path = str(artifact["uri"])
-                if isinstance(region.get("startLine"), int):
-                    start_line = region["startLine"]
+                start_line = _as_int(region.get("startLine"), 0)
 
             cwes = _extract_cwes(
                 rule_props.get("tags"),
@@ -171,21 +188,19 @@ def _parse_sarif(payload: dict[str, Any]) -> tuple[list[str], list[dict[str, Any
 def _parse_semgrep(payload: dict[str, Any]) -> tuple[list[str], list[dict[str, Any]]]:
     """解析 Semgrep JSON 输出。"""
     findings: list[dict[str, Any]] = []
-    results = payload.get("results")
-    if not isinstance(results, list):
-        return ["semgrep"], findings
+    results = _as_list(payload.get("results"))
 
     for item in results:
         if not isinstance(item, dict):
             continue
-        extra = item.get("extra") or {}
-        metadata = extra.get("metadata") or {}
+        extra = _as_dict(item.get("extra"))
+        metadata = _as_dict(extra.get("metadata"))
         rule_id = str(item.get("check_id") or "semgrep-rule").strip()
         severity = normalize_severity(
             metadata.get("impact") or extra.get("severity") or "medium"
         )
-        start_obj = item.get("start") or {}
-        start_line = int(start_obj.get("line") or 0)
+        start_obj = _as_dict(item.get("start"))
+        start_line = _as_int(start_obj.get("line"), 0)
         file_path = str(item.get("path") or "<unknown>")
         message = str(extra.get("message") or "").strip()
         cwes = _extract_cwes(metadata.get("cwe"), metadata.get("references"), message)
@@ -282,9 +297,11 @@ def analyze_report_payload(
     capped_max = max(1, min(int(max_findings), _HARD_MAX_FINDINGS))
 
     deduped: list[dict[str, Any]] = []
-    seen_keys: set[tuple[str, str, int]] = set()
+    seen_keys: set[tuple[str, str, int, str]] = set()
     for item in raw_findings:
-        key = (item["rule_id"], item["file"], item["start_line"])
+        # 缺少定位信息的告警按摘要区分，避免不同告警在 <unknown>:0 下被误折叠
+        loc_extra = item["message"] if (item["file"] == "<unknown>" and item["start_line"] == 0) else ""
+        key = (item["rule_id"], item["file"], item["start_line"], loc_extra)
         if key in seen_keys:
             continue
         seen_keys.add(key)
@@ -326,18 +343,18 @@ def analyze_report_payload(
 
 
 def _read_report_file(report_path: str) -> tuple[str | None, str | None]:
-    """安全只读读取报告文件（普通文件校验 + 10MB 上限）。"""
-    path = Path(report_path)
-    if not path.exists():
-        return None, f"报告文件不存在：{report_path}"
-    if not path.is_file():
-        return None, f"目标路径不是普通文件：{report_path}"
-    size = path.stat().st_size
-    if size > _MAX_REPORT_BYTES:
-        return None, f"报告文件超过 10MB 上限（当前 {size} 字节）"
+    """安全只读读取报告文件（普通文件校验 + 10MB 上限，全路径异常兜底）。"""
     try:
+        path = Path(report_path)
+        if not path.exists():
+            return None, f"报告文件不存在：{report_path}"
+        if not path.is_file():
+            return None, f"目标路径不是普通文件：{report_path}"
+        size = path.stat().st_size
+        if size > _MAX_REPORT_BYTES:
+            return None, f"报告文件超过 10MB 上限（当前 {size} 字节）"
         return path.read_text(encoding="utf-8"), None
-    except (OSError, UnicodeDecodeError) as exc:
+    except (OSError, ValueError, UnicodeDecodeError) as exc:
         return None, f"读取报告文件失败：{exc}"
 
 
@@ -399,7 +416,7 @@ class SarifAnalyzerTool(Tool):
 
         try:
             payload = json.loads(text)
-        except json.JSONDecodeError as exc:
+        except (json.JSONDecodeError, RecursionError) as exc:
             return {"success": False, "error": f"JSON 解析失败：{exc}"}
 
         min_severity = str(inputs.get("min_severity") or "info")
