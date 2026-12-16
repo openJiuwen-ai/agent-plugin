@@ -1,0 +1,70 @@
+{
+  "version": "1.0.0",
+  "package_type": "plugin",
+  "id": "http-security-auditor",
+  "name": "HTTP 安全报文与 JWT 审计器",
+  "description": "离线审计原始 HTTP 请求/响应头、Cookie 安全属性、CORS 配置与 JWT 令牌，输出风险分级与修复建议。",
+  "display_name": {
+    "en": "HTTP & JWT Security Auditor",
+    "zh": "HTTP 安全报文审计器"
+  },
+  "display_description": {
+    "en": "Offline auditor for raw HTTP headers, Set-Cookie flags, CORS policy, and JWT tokens with secret masking.",
+    "zh": "离线审计 HTTP 安全响应头、Cookie 属性、CORS 策略与 JWT 令牌，自动脱敏并输出修复建议。"
+  },
+  "category": "Engineering",
+  "source": "local",
+  "avatar": "",
+  "default_init_input": {
+    "zh": "审计这段 HTTP 响应头，检查安全头缺失、Cookie 属性与 CORS 配置风险",
+    "en": "Audit this HTTP response for missing security headers, Cookie flags, and CORS risks"
+  },
+  "tags": [
+    {
+      "en": "Security",
+      "zh": "安全审计"
+    },
+    {
+      "en": "HTTP",
+      "zh": "HTTP"
+    },
+    {
+      "en": "JWT",
+      "zh": "JWT"
+    }
+  ],
+  "quick_inputs": [
+    {
+      "zh": "审计这段 HTTP 响应头，检查安全头缺失、Cookie 属性与 CORS 配置风险",
+      "en": "Audit this HTTP response for missing security headers, Cookie flags, and CORS risks"
+    },
+    {
+      "zh": "解析并审计这个 JWT 令牌是否存在 alg=none 或过期时间缺失风险",
+      "en": "Decode and audit this JWT token for alg=none or missing expiration risks"
+    },
+    {
+      "zh": "检查这段原始 HTTP 请求中是否包含敏感凭据泄露或不安全的鉴权方式",
+      "en": "Check this raw HTTP request for credential exposure or weak authentication patterns"
+    }
+  ],
+  "skills": [
+    {
+      "dir": "./skills/http-security-auditor",
+      "mode": "all"
+    }
+  ],
+  "tools": [
+    {
+      "file": "tools/http_security_auditor_tool.py",
+      "class": "HttpSecurityAuditorTool",
+      "display_name": {
+        "en": "HTTP & JWT Security Auditor Tool",
+        "zh": "HTTP / JWT 安全审计工具"
+      },
+      "display_description": {
+        "en": "Parses raw HTTP messages and JWT tokens offline to detect header, Cookie, CORS, and token misconfigurations.",
+        "zh": "离线解析原始 HTTP 报文与 JWT，检测安全头、Cookie、CORS 与令牌配置缺陷。"
+      }
+    }
+  ]
+}
