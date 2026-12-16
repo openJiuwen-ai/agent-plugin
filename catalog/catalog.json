@@ -41,6 +41,43 @@
       "path": "plugins/example-plugin"
     },
     {
+      "id": "sarif-security-analyzer",
+      "version": "1.0.0",
+      "display_name": {
+        "en": "SARIF & Semgrep Security Analyzer",
+        "zh": "SARIF 与 Semgrep 安全分析器"
+      },
+      "display_description": {
+        "en": "Offline parser for SARIF v2.1.0 and Semgrep JSON reports with deduplication, CWE grouping, and Markdown triage output.",
+        "zh": "离线解析 SARIF 与 Semgrep 报告，自动去重、聚合 CWE 并生成修复优先级清单。"
+      },
+      "category": "Engineering",
+      "tags": [
+        {
+          "en": "Security",
+          "zh": "安全审计"
+        },
+        {
+          "en": "SARIF",
+          "zh": "SARIF"
+        },
+        {
+          "en": "Semgrep",
+          "zh": "Semgrep"
+        }
+      ],
+      "capabilities": {
+        "skills": [
+          "sarif-security-analyzer"
+        ],
+        "tools": [
+          "SarifAnalyzerTool"
+        ],
+        "rails": []
+      },
+      "path": "plugins/sarif-security-analyzer"
+    },
+    {
       "id": "web-to-markdown",
       "version": "1.0.0",
       "display_name": {
