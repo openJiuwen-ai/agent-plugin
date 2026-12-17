@@ -41,6 +41,43 @@
       "path": "plugins/example-plugin"
     },
     {
+      "id": "openskydive",
+      "version": "0.1.0",
+      "display_name": {
+        "en": "openSkydive Desktop",
+        "zh": "openSkydive 桌面操作"
+      },
+      "display_description": {
+        "en": "Operate desktop apps on your own screen through the locally running openSkydive app, one visible step at a time; stop anytime with Esc Esc.",
+        "zh": "借助 openSkydive 在你的屏幕上逐步操作桌面软件，每步显示在浮层中，可随时停止。"
+      },
+      "category": "Engineering",
+      "tags": [
+        {
+          "en": "Desktop automation",
+          "zh": "桌面自动化"
+        },
+        {
+          "en": "Computer use",
+          "zh": "电脑操作"
+        },
+        {
+          "en": "openSkydive",
+          "zh": "openSkydive"
+        }
+      ],
+      "capabilities": {
+        "skills": [
+          "openskydive"
+        ],
+        "tools": [
+          "OpenSkydiveTool"
+        ],
+        "rails": []
+      },
+      "path": "plugins/openskydive"
+    },
+    {
       "id": "web-to-markdown",
       "version": "1.0.0",
       "display_name": {

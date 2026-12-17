@@ -1,0 +1,70 @@
+{
+  "version": "0.1.0",
+  "package_type": "plugin",
+  "id": "openskydive",
+  "name": "openSkydive 桌面操作",
+  "description": "通过本机运行的 openSkydive 应用，在用户自己的屏幕上逐步、可见地读取和操作桌面应用。",
+  "display_name": {
+    "en": "openSkydive Desktop",
+    "zh": "openSkydive 桌面操作"
+  },
+  "display_description": {
+    "en": "Operate desktop apps on your own screen through the locally running openSkydive app, one visible step at a time; stop anytime with Esc Esc.",
+    "zh": "借助 openSkydive 在你的屏幕上逐步操作桌面软件，每步显示在浮层中，可随时停止。"
+  },
+  "category": "Engineering",
+  "source": "local",
+  "avatar": "",
+  "default_init_input": {
+    "zh": "用 openSkydive 在已打开的记事本里写上今天的待办事项",
+    "en": "Use openSkydive to type today's to-do list into the open Notepad window"
+  },
+  "tags": [
+    {
+      "en": "Desktop automation",
+      "zh": "桌面自动化"
+    },
+    {
+      "en": "Computer use",
+      "zh": "电脑操作"
+    },
+    {
+      "en": "openSkydive",
+      "zh": "openSkydive"
+    }
+  ],
+  "quick_inputs": [
+    {
+      "zh": "用 openSkydive 在已打开的记事本里写上今天的待办事项",
+      "en": "Use openSkydive to type today's to-do list into the open Notepad window"
+    },
+    {
+      "zh": "用 openSkydive 列出我电脑上的应用，并说明哪些正在运行",
+      "en": "Use openSkydive to list the apps on my computer and say which are running"
+    },
+    {
+      "zh": "用 openSkydive 以 dry 模式演示怎样在系统设置里打开深色模式",
+      "en": "Use openSkydive in dry mode to show how to turn on dark mode in system settings"
+    }
+  ],
+  "skills": [
+    {
+      "dir": "./skills/openskydive",
+      "mode": "all"
+    }
+  ],
+  "tools": [
+    {
+      "file": "tools/openskydive_tool.py",
+      "class": "OpenSkydiveTool",
+      "display_name": {
+        "en": "openSkydive Desktop Tool",
+        "zh": "openSkydive 桌面操作工具"
+      },
+      "display_description": {
+        "en": "Bridges to the openSkydive app's MCP server (openskydive --mcp) to observe and act on the user's desktop step by step.",
+        "zh": "连接 openSkydive 应用自带的 MCP 服务（openskydive --mcp），逐步读取并操作用户桌面。"
+      }
+    }
+  ]
+}
