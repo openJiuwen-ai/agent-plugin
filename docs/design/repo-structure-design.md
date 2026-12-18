@@ -202,7 +202,7 @@ agent-plugin/
 ### 5.1 版本与发布
 
 - 版本号在 `manifest.version`（semver），修改插件内容必须 bump（对齐 plugin-creator `register_plugin.py --bump` 约定：patch 自动递增，minor/major 手动）。
-- 发布节奏：合并到 main 不自动发布；打 tag（`release/<date>` 或按插件 `release/<plugin-name>-<version>`）触发 `build → publish → catalog 重生成提交`。
+- 发布节奏：合并到 main 不自动发布；原计划打 tag（`release/<date>` 或按插件 `release/<plugin-name>-<version>`）触发 `build → publish → catalog 重生成提交`，但该流水线尚未在 `.github/workflows` 落地，当前由维护者本地执行 `publish.py` 并提交 catalog。
 - 每个 zip 与 Hub 资产一一对应（package_name = 插件 id），重发布必须递增版本，Hub 侧已有「同 package_id 换 asset 拒绝」的保护。
 
 ### 5.2 命名与兼容
