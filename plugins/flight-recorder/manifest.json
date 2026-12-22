@@ -1,0 +1,128 @@
+{
+  "version": "0.1.0",
+  "package_type": "plugin",
+  "id": "flight-recorder",
+  "name": "飞行记录与护栏",
+  "description": "面向 openJiuwen Agent 的无侵入执行录制、自演进门禁、交付/SQLite 检测与反事实审计插件（2 Rail + 3 Tool + 3 Skill）。",
+  "display_name": {
+    "en": "Flight Recorder",
+    "zh": "飞行记录与护栏"
+  },
+  "display_description": {
+    "en": "Records openJiuwen agent runs, gates self-evolution writes, checks OOXML/SQLite outputs, and ships counterfactual audit skills with graceful degradation.",
+    "zh": "记录调用、门禁自演进写入、核查交付与 SQLite，内置审计技能，支持一键关闭与优雅降级。"
+  },
+  "category": "Engineering",
+  "source": "local",
+  "avatar": "",
+  "default_init_input": {
+    "zh": "说明 flight-recorder 插件当前录制了哪些事件，以及如何用 FLIGHT_RECORDER=0 临时关闭。",
+    "en": "Explain what events flight-recorder captures and how to disable it with FLIGHT_RECORDER=0."
+  },
+  "tags": [
+    {
+      "en": "Debugging",
+      "zh": "调试"
+    },
+    {
+      "en": "Observability",
+      "zh": "观测"
+    },
+    {
+      "en": "Rail",
+      "zh": "生命周期钩子"
+    }
+  ],
+  "quick_inputs": [
+    {
+      "en": "Explain what events flight-recorder captures and how to disable it with FLIGHT_RECORDER=0.",
+      "zh": "说明 flight-recorder 插件当前录制了哪些事件，以及如何用 FLIGHT_RECORDER=0 临时关闭。"
+    },
+    {
+      "en": "Where are the recorded run.json and events.jsonl files saved?",
+      "zh": "录制的 run.json 和 events.jsonl 保存在哪里？"
+    },
+    {
+      "en": "Compare the last two runs and list changed files.",
+      "zh": "对比最近两次运行，列出发生变化的文件。"
+    }
+  ],
+  "skills": [
+    {
+      "dir": "./skills/flight-recorder",
+      "mode": "all"
+    },
+    {
+      "dir": "./skills/mcp-server-audit",
+      "mode": "all"
+    },
+    {
+      "dir": "./skills/patch-verify-and-guard",
+      "mode": "all"
+    }
+  ],
+  "tools": [
+    {
+      "file": "tools/diff_runs_tool.py",
+      "class": "RecorderDiffRunsTool",
+      "display_name": {
+        "en": "Diff Recorded Runs",
+        "zh": "运行记录对比工具"
+      },
+      "display_description": {
+        "en": "Compares two recorded RunStore runs and returns first divergence and file diffs.",
+        "zh": "对比两次 RunStore 运行记录，返回首次行为分叉步与输出文件差异。"
+      }
+    },
+    {
+      "file": "tools/check_delivery_tool.py",
+      "class": "RecorderCheckDeliveryTool",
+      "display_name": {
+        "en": "Check Delivery Container",
+        "zh": "交付文件检查工具"
+      },
+      "display_description": {
+        "en": "Recursively inspects .pptx/.xlsx/.docx/.zip for hidden sheets, comments, embeddings, and patterns.",
+        "zh": "递归检查 .pptx/.xlsx/.docx/.zip 的批注、隐藏表、嵌套附件与敏感模式，支持双版本对比。"
+      }
+    },
+    {
+      "file": "tools/sqlite_readback_tool.py",
+      "class": "RecorderSqliteReadbackTool",
+      "display_name": {
+        "en": "SQLite Read-Only Readback",
+        "zh": "SQLite 只读回查工具"
+      },
+      "display_description": {
+        "en": "Reads SQLite table row counts and content hashes read-only before retrying writes.",
+        "zh": "在写入工具超时重试前，通过只读连接核对 SQLite 表行数与内容摘要。"
+      }
+    }
+  ],
+  "rails": [
+    {
+      "file": "rails/flight_recorder_rail.py",
+      "class": "FlightRecorderRail",
+      "display_name": {
+        "en": "Flight Recorder Rail",
+        "zh": "飞行记录 Rail"
+      },
+      "display_description": {
+        "en": "Wraps AgentBisectRail to persist run.json, events.jsonl and file diffs without mutating agent outputs.",
+        "zh": "封装 AgentBisectRail，在零改码、零业务副作用前提下持久化 run.json、events.jsonl 与工作区差分。"
+      }
+    },
+    {
+      "file": "rails/evolution_gate_rail.py",
+      "class": "FlightEvolutionGateRail",
+      "display_name": {
+        "en": "Evolution Gate Rail",
+        "zh": "自进化沙箱门禁 Rail"
+      },
+      "display_description": {
+        "en": "Runs at priority 88 after EvolutionInterruptRail to verify proposed SKILL.md writes in an isolated sandbox (disable with EVOLUTION_GATE=0).",
+        "zh": "以 priority=88 在 EvolutionInterruptRail 后 拦截 SKILL.md 写入并在隔离沙箱中验证，支持 EVOLUTION_GATE=0 一键关闭。"
+      }
+    }
+  ]
+}

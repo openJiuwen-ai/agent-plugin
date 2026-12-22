@@ -41,6 +41,50 @@
       "path": "plugins/example-plugin"
     },
     {
+      "id": "flight-recorder",
+      "version": "0.1.0",
+      "display_name": {
+        "en": "Flight Recorder",
+        "zh": "飞行记录与护栏"
+      },
+      "display_description": {
+        "en": "Records openJiuwen agent runs, gates self-evolution writes, checks OOXML/SQLite outputs, and ships counterfactual audit skills with graceful degradation.",
+        "zh": "记录调用、门禁自演进写入、核查交付与 SQLite，内置审计技能，支持一键关闭与优雅降级。"
+      },
+      "category": "Engineering",
+      "tags": [
+        {
+          "en": "Debugging",
+          "zh": "调试"
+        },
+        {
+          "en": "Observability",
+          "zh": "观测"
+        },
+        {
+          "en": "Rail",
+          "zh": "生命周期钩子"
+        }
+      ],
+      "capabilities": {
+        "skills": [
+          "flight-recorder",
+          "mcp-server-audit",
+          "patch-verify-and-guard"
+        ],
+        "tools": [
+          "RecorderDiffRunsTool",
+          "RecorderCheckDeliveryTool",
+          "RecorderSqliteReadbackTool"
+        ],
+        "rails": [
+          "FlightRecorderRail",
+          "FlightEvolutionGateRail"
+        ]
+      },
+      "path": "plugins/flight-recorder"
+    },
+    {
       "id": "web-to-markdown",
       "version": "1.0.0",
       "display_name": {
