@@ -29,7 +29,7 @@ python scripts/publish.py <name>
 
 - Hub 以 `(package_name, version)` 定位资产：**重发布必须递增 version**，同版本覆盖需显式 `--force`（谨慎，用户端可能已缓存旧包）。
 - 发布完成后运行 `python scripts/catalog.py` 并提交更新的 `catalog/catalog.json`（发布对账用）。
-- 合并到 main 不自动发布；按 `release/<plugin-name>-<version>` tag 触发发布流水线。
+- 合并到 main 不自动发布，仓库目前也没有监听 tag 的发布流水线（`.github/workflows/` 里只有 `pr-quality.yml`）。发布由维护者按上面的步骤在本地执行 `publish.py`，完成后提交 `catalog/catalog.json`。
 
 ## 回滚
 
