@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="按业务、项目、模型和会话分析本机 WorkSwarm 的输入、输出及缓存命中，查看用量趋势、主智能体与协作消耗。可自定义业务归类、筛选日期并导出 CSV，全程在本机运行。">
+<title>Token 消耗看板 · WorkSwarm</title>
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+<script defer src="app.js"></script>
+<script defer src="details.js"></script>
+</head>
+<body>
+<svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<symbol id="reload" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-1.6 7M20 4v6h-6"/></symbol>
+<symbol id="export" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></symbol>
+<symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></symbol>
+<symbol id="layers" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8Zm-10 9 10 5 10-5M2 16l10 5 10-5"/></symbol>
+<symbol id="input" viewBox="0 0 24 24"><path d="M5 5l13 13M6 18h12V6"/></symbol>
+<symbol id="output" viewBox="0 0 24 24"><path d="M5 19 18 6M6 6h12v12"/></symbol>
+<symbol id="cache" viewBox="0 0 24 24"><path d="m14 2-11 12h8l-1 8 11-13h-8Z"/></symbol>
+<symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
+<symbol id="close-icon" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+<symbol id="hide" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="private" viewBox="0 0 24 24"><path d="M3 3l18 18M9 5c9-2 13 7 13 7s-1 2-3 4M5 7l-3 5s5 9 14 6M10 10a3 3 0 0 0 4 4"/></symbol>
+</svg>
+<header><div class="wrap header">
+<div class="brand"><img src="icon.png" alt=""><h1>Token 消耗看板</h1><span>WorkSwarm</span></div>
+<div class="actions"><span class="sync"><i></i><span id="updated">正在同步</span></span>
+<button id="refresh" title="刷新本机用量" aria-label="刷新本机用量"><svg><use href="#reload"/></svg></button>
+<button id="privacy" title="隐藏会话标题和项目名" aria-label="隐藏会话标题和项目名"><svg><use href="#hide"/></svg></button>
+<button id="download" class="primary" disabled><svg><use href="#export"/></svg>导出 CSV</button></div>
+</div></header>
+<main class="wrap">
+<div class="bar filters">
+<div class="left">
+<div id="period" class="choice" aria-label="日期范围">
+<button data-period="today">今天</button><button data-period="week">近 7 天</button><button data-period="month">近 30 天</button><button data-period="all" aria-pressed="true">全部</button><button data-period="range">自定义</button>
+</div>
+<div id="range" hidden><input id="from" type="date" aria-label="开始日期"> 至 <input id="to" type="date" aria-label="结束日期"></div>
+<span id="dates"></span>
+</div>
+<div class="right">
+<select id="business" aria-label="筛选业务"><option value="">全部业务</option></select>
+<select id="model" aria-label="筛选模型"><option value="">全部模型</option></select>
+<select id="role" aria-label="筛选调用归属"><option value="">全部智能体</option><option value="main">主智能体</option><option value="others">协作智能体</option></select>
+<button class="subtle" id="reset">重置</button></div>
+</div>
+<div id="error" role="alert" hidden></div>
+<div id="loading"><span></span>正在汇总本机会话用量…</div>
+<div id="content" hidden>
+<div class="card metrics" id="metrics"></div>
+<div class="charts">
+<section class="card trend"><div class="bar"><h2 id="trendTitle">消耗趋势</h2><div class="choice compact" id="metric"><button data-key="total" aria-pressed="true">总量</button><button data-key="input">输入</button><button data-key="output">输出</button></div></div>
+<div class="caption" id="trendNote"></div>
+<div id="plot" tabindex="0" role="img" aria-label="每日消耗趋势，可使用方向键逐日查看"></div>
+<div class="tip" role="tooltip" id="tip" hidden></div></section>
+<section class="card dist"><div class="bar"><h2 id="distTitle">业务占比</h2><select id="split" aria-label="占比分组"><option value="business">按业务</option><option value="project">按项目</option><option value="model">按模型</option><option value="role">按智能体</option></select></div>
+<div id="distChart"></div></section>
+</div>
+<section class="card table">
+<div class="bar"><div class="tabs" id="view"><button data-view="session" aria-pressed="true">会话明细</button><button data-view="business">业务汇总</button><button data-view="project">项目汇总</button><button data-view="model">模型汇总</button></div>
+<label class="search"><svg><use href="#search"/></svg><input id="query" type="search" placeholder="搜索会话、业务或模型" aria-label="搜索会话、业务、项目或模型"></label></div>
+<div id="scope" hidden></div>
+<div class="grid"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div>
+<div id="empty" hidden>未找到匹配的用量记录。<button class="subtle" id="clear">清空筛选</button></div>
+<div class="bar pager"><span id="count"></span><div class="right"><button id="prev" aria-label="上一页"><svg><use href="#next"/></svg></button><span id="pages"></span><button id="nextPage" aria-label="下一页"><svg><use href="#next"/></svg></button></div></div>
+</section>
+<div class="bar note"><span id="coverage"></span><button id="method" class="subtle"><svg><use href="#info"/></svg>统计口径</button></div>
+</div>
+</main>
+<dialog id="modal"><div class="bar"><h2 id="modalTitle"></h2><button id="close" aria-label="关闭"><svg><use href="#close-icon"/></svg></button></div>
+<div id="body"></div></dialog>
+<div id="toast" role="status" hidden></div>
+</body></html>
