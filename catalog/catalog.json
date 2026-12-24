@@ -111,6 +111,43 @@
       "path": "plugins/image-ocr"
     },
     {
+      "id": "source-reference-checker",
+      "version": "1.0.0",
+      "display_name": {
+        "en": "Source Reference Checker",
+        "zh": "原文引用核验器"
+      },
+      "display_description": {
+        "en": "Pure-stdlib deterministic reference integrity checker supporting exact/normalized matching, drift relocation, and ambiguity protection without semantic claims.",
+        "zh": "基于纯标准库的确定性原文引用核验工具，支持精确/规范化匹配、漂移重定位与歧义保护，不评估语义蕴含。"
+      },
+      "category": "Engineering",
+      "tags": [
+        {
+          "en": "Verification",
+          "zh": "引用核验"
+        },
+        {
+          "en": "Deterministic",
+          "zh": "确定性"
+        },
+        {
+          "en": "Integrity",
+          "zh": "完整性"
+        }
+      ],
+      "capabilities": {
+        "skills": [
+          "source-reference-check"
+        ],
+        "tools": [
+          "VerifySourceReferencesTool"
+        ],
+        "rails": []
+      },
+      "path": "plugins/source-reference-checker"
+    },
+    {
       "id": "web-to-markdown",
       "version": "1.0.0",
       "display_name": {
