@@ -1,0 +1,42 @@
+{
+  "version": "1.0.0",
+  "package_type": "plugin",
+  "id": "bee-pet",
+  "name": "桌面宠物小蜜蜂",
+  "description": "桌面宠物小蜜蜂：启动/停止可爱的飞舞小蜜蜂",
+  "display_name": {
+    "en": "Bee Pet",
+    "zh": "桌面宠物小蜜蜂"
+  },
+  "display_description": {
+    "en": "A cute desktop bee pet that flies around the screen with wing-flapping animation, click bubbles and tray control.",
+    "zh": "可爱飞舞的桌面宠物小蜜蜂，翅膀扇动、贝塞尔曲线随机漂移、点击气泡互动、系统托盘控制。"
+  },
+  "category": "Life",
+  "source": "local",
+  "default_init_input": {
+    "en": "Start the bee pet",
+    "zh": "启动小蜜蜂"
+  },
+  "tags": [
+    { "en": "Desktop Pet", "zh": "桌面宠物" },
+    { "en": "Bee", "zh": "蜜蜂" },
+    { "en": "Fun", "zh": "趣味" }
+  ],
+  "quick_inputs": [
+    { "en": "Start the bee pet", "zh": "启动小蜜蜂" },
+    { "en": "Stop the bee pet", "zh": "停止小蜜蜂" },
+    { "en": "Check the bee pet status", "zh": "查看小蜜蜂状态" }
+  ],
+  "tools": [
+    {
+      "file": "tools/bee_pet_tool.py",
+      "class": "BeePet",
+      "display_name": { "en": "bee_pet", "zh": "小蜜蜂" },
+      "display_description": {
+        "en": "Start/stop the desktop bee pet GUI process.",
+        "zh": "启动/停止桌面宠物小蜜蜂独立 GUI 进程。"
+      }
+    }
+  ]
+}

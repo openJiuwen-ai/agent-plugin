@@ -17,12 +17,18 @@ JiuwenSwarm（九问蜂群）**官方 plugin 插件包集合仓**：对应 Hub �
 <!-- catalog:begin -->
 | 插件 | 版本 | 分类 | 能力组成 | 简介 |
 | --- | --- | --- | --- | --- |
+| [bee-pet](./plugins/bee-pet) | 1.0.0 | Life | 1 tool | 可爱飞舞的桌面宠物小蜜蜂，翅膀扇动、贝塞尔曲线随机漂移、点击气泡互动、系统托盘控制。 |
 | [example-plugin](./plugins/example-plugin) | 1.0.0 | Engineering | 1 skill + 1 tool + 1 rail | 官方参考插件：用 skill 指导、tool 执行、rail 监听三类组件演示插件包的标准写法。 |
+| [image-ocr](./plugins/image-ocr) | 1.0.0 | Engineering | 1 tool | 纯本地离线图片 OCR 插件，提取图片文字与文字块坐标（版面分析），数据不出本机。 |
 | [run-and-see](./plugins/run-and-see) | 1.0.0 | Engineering | 1 skill + 1 tool + 1 rail | 改完说测试都过了，拿测试报告对一遍，看是不是真的。说自己跑过却没跑，会提醒一次。 |
 | [web-to-markdown](./plugins/web-to-markdown) | 1.0.0 | Engineering | 1 skill + 1 tool | 把网页正文抓取并转换为结构化 Markdown 笔记，支持保存与二次编辑，适合知识整理与收藏归档。 |
 <!-- catalog:end -->
 
 > 上表由 `python scripts/catalog.py` 生成，请勿手改。
+
+## WorkSwarm 桌面扩展
+
+[Token 消耗看板](./extensions/token-insights/) 可在 WorkSwarm「我的扩展」中启用，通过侧栏查看业务用量、趋势和会话明细。运行 `python extensions/token-insights/build.py` 生成本地导入包。
 
 ## 仓库结构
 
