@@ -16,6 +16,10 @@ capability extensions for agents: **skills** (guidance), **tools** (execution) a
 | `docs/` | Plugin spec, publishing guide, repo design docs |
 | `tests/` | Toolchain unit tests + per-plugin behavior tests (not shipped) |
 
+## WorkSwarm desktop extension
+
+[Token Insights](./extensions/token-insights/) shows local token usage by business, project, model and session. Run `python extensions/token-insights/build.py` to build the ZIP. Import it under **My Extensions** in WorkSwarm and select **Tokens** in the sidebar.
+
 ## Quick start
 
 ```bash

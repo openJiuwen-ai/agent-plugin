@@ -3,9 +3,13 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import socket
 import sqlite3
+import sys
 from datetime import datetime, timezone
+from http.client import HTTPResponse
 from pathlib import Path
+from urllib.parse import parse_qsl
 from zipfile import ZipFile
 
 import pytest
@@ -169,3 +173,50 @@ def test_cached_data_marked_stale_when_busy(ledger, monkeypatch):
         data = report.snapshot()
         assert data["stale"] == 1 and data["rows"] == initial
     assert len(report.snapshot()["rows"]) == 2
+
+
+def test_packaged_channel_requires_valid_key_and_origin(tmp_path, ledger, monkeypatch):
+    _, _, report = ledger
+    with ZipFile(builder.build(tmp_path / "dist")) as archive:
+        archive.extractall(tmp_path / "unpacked")
+    monkeypatch.syspath_prepend(str(tmp_path / "unpacked"))
+    from insights.transport import UsageChannel
+
+    class Owner:
+        pass
+
+    owner = Owner()
+    channel = UsageChannel(owner, report)
+    params = dict(parse_qsl(channel.fragment[1:]))
+
+    def request(route, payload, origin="null", key=params["key"]):
+        # Send the small JSON body with the headers. A denied request can
+        # close before a second send on Windows, masking the HTTP status.
+        port = int(params["port"])
+        body = json.dumps(payload).encode("ascii")
+        header = (
+            f"POST {route} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n"
+            f"Origin: {origin}\r\nX-Insights: {key}\r\n"
+            f"Content-Type: application/json\r\nContent-Length: {len(body)}\r\n\r\n"
+        )
+        with socket.create_connection(("127.0.0.1", port), timeout=5) as conn:
+            conn.sendall(header.encode("ascii") + body)
+            with HTTPResponse(conn) as response:
+                response.begin()
+                return response.status, json.loads(response.read())
+
+    try:
+        assert request("/api/usage", {}, key="wrong")[0] == 403
+        assert request("/api/usage", {}, origin="https://example.org")[0] == 403
+        status, data = request("/api/usage", {})
+        assert status == 200 and data["rows"][0]["input"] == 100
+        key = data["sessions"][0]["id"]
+        change = {"id": key, "label": "研发"}
+        assert request("/api/business", change, key="wrong")[0] == 403
+        assert not report.state.exists()
+        assert request("/api/business", change) == (200, {"label": "研发"})
+        assert json.loads(report.state.read_text(encoding="utf-8")) == {key: "研发"}
+    finally:
+        del owner
+        for name in ("insights.transport", "insights.usage", "insights"):
+            sys.modules.pop(name, None)

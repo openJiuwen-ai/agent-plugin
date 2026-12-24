@@ -25,6 +25,10 @@ JiuwenSwarm（九问蜂群）**官方 plugin 插件包集合仓**：对应 Hub �
 
 > 上表由 `python scripts/catalog.py` 生成，请勿手改。
 
+## WorkSwarm 桌面扩展
+
+[Token 消耗看板](./extensions/token-insights/) 可在 WorkSwarm「我的扩展」中启用，通过侧栏查看业务用量、趋势和会话明细。运行 `python extensions/token-insights/build.py` 生成本地导入包。
+
 ## 仓库结构
 
 ```
