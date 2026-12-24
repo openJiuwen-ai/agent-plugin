@@ -14,7 +14,16 @@ generated: true
 
 | 模块 |
 |---|
+| [plugins/run-and-see](#module-plugins-run-and-see) |
 | [未分类](#module-unclassified) |
+
+<a id="module-plugins-run-and-see"></a>
+
+## plugins/run-and-see
+
+| ID / 文档 | 类型 | 标题 | 作者 | 关联 D |
+|---|---|---|---|---|
+| [F_20261224_1330_run-and-see-plugin](features/F_20261224_1330_run-and-see-plugin.md) | F | 新增插件“真跑一下” | yangchunwanwusheng | 无独立 D：全新插件，没有单独写设计方案，取舍写在本文。 |
 
 <a id="module-unclassified"></a>
 

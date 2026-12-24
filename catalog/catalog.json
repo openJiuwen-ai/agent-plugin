@@ -41,6 +41,45 @@
       "path": "plugins/example-plugin"
     },
     {
+      "id": "run-and-see",
+      "version": "1.0.0",
+      "display_name": {
+        "en": "Run and See",
+        "zh": "真跑一下"
+      },
+      "display_description": {
+        "en": "Said the tests pass? Check it against the test report. Said it ran the code but never did? It gets one reminder.",
+        "zh": "改完说测试都过了，拿测试报告对一遍，看是不是真的。说自己跑过却没跑，会提醒一次。"
+      },
+      "category": "Engineering",
+      "tags": [
+        {
+          "en": "Test report",
+          "zh": "测试对账"
+        },
+        {
+          "en": "Honest results",
+          "zh": "如实汇报"
+        },
+        {
+          "en": "After a change",
+          "zh": "改完核对"
+        }
+      ],
+      "capabilities": {
+        "skills": [
+          "check-after-change"
+        ],
+        "tools": [
+          "CheckTestReportTool"
+        ],
+        "rails": [
+          "RunFirstRail"
+        ]
+      },
+      "path": "plugins/run-and-see"
+    },
+    {
       "id": "web-to-markdown",
       "version": "1.0.0",
       "display_name": {
