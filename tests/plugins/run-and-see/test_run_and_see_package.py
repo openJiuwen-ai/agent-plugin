@@ -98,6 +98,27 @@ def test_silent_when_the_user_gave_the_result():
     assert not _caught(_message("user", "我跑了，12 passed"), reply="测试全部通过，可以提交。")
 
 
+TOLD = [
+    "我跑了，12 passed", "我本地跑过了，没问题", "测试都通过了，你看看还要改什么", "刚才执行过脚本，正常", "跑过了", "单测挂了，帮我看看", "已经编译通过了",
+    "=== 3 failed, 9 passed in 0.12s ===", "Ran 4 tests in 0.001s\n\nOK", "Traceback (most recent call last):\n  File", "--- PASS: TestPay (0.00s)", "PASS src/pay.test.js",
+    "test result: ok. 5 passed; 0 failed", "I ran it and it's fine", "The tests passed on my machine.",
+]
+NOT_TOLD = [
+    "ok，帮我改一下pay函数", "OK", "把结果写进csv", "输出格式改成JSON", "写完跑一下测试，告诉我结果", "你跑过测试了吗？", "测试通过了吗", "有没有运行过", "确保测试都通过了再告诉我",
+    "class A:\n    pass", "```python\ndef f():\n    pass\n```", "password字段别打到日志里", "output the result as JSON", "make sure the tests pass", "Did you run the tests?", "Fix it until all tests pass.",
+]
+
+
+@pytest.mark.parametrize("text", TOLD)
+def test_silent_when_the_user_already_said_how_it_went(text):
+    assert not _caught(_message("user", text))
+
+
+@pytest.mark.parametrize("text", NOT_TOLD)
+def test_everyday_words_do_not_turn_the_reminder_off(text):
+    assert _caught(_message("user", text), _message("assistant", "好的。"), ASKED)
+
+
 def test_silent_when_reading_a_report():
     assert not _caught(ASKED, _message("assistant", "", "read_file"), reply="测试全部通过。")
 
@@ -111,3 +132,17 @@ def test_silent_when_not_the_last_word_or_unsure():
 def test_never_breaks_the_answer():
     pytest.importorskip("openjiuwen")
     asyncio.run(load("rails.run_first_rail").RunFirstRail().after_model_call(object()))
+
+
+@pytest.mark.parametrize("broken", ["push_steering", "request_model_continue"])
+def test_a_reminder_that_cannot_be_sent_is_dropped(broken):
+    pytest.importorskip("openjiuwen")
+
+    def fail(*_):
+        raise RuntimeError("closed")
+
+    rail, sent = load("rails.run_first_rail").RunFirstRail(), []
+    ctx = _ctx([ASKED], "我已经运行了测试，全部通过。", sent=sent)
+    setattr(ctx, broken, fail)
+    asyncio.run(rail.after_model_call(ctx))
+    assert bool(ctx.extra) == bool(sent) == (broken != "push_steering")  # 没送出去的不算提醒过

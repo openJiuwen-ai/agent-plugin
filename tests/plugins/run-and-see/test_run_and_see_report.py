@@ -86,7 +86,9 @@ def test_without_code_paths_it_cannot_say_yes(desk):
 
 def test_deleted_code_files_are_no_proof(desk):
     desk.code.unlink()
-    assert desk.check()["verdict"] == "unclear"
+    for got in (desk.check(), desk.check(FAIL, tests=["test_bad"], said="fail")):
+        # 路径给了，只是找不到。说成“没说改了哪些文件”，会让它把同样的路径再填一遍
+        assert got["verdict"] == "unclear" and "shop.py" in got["summary"] and "没说" not in got["summary"]
 
 
 @pytest.mark.parametrize("name", ["test_full", "TestPay::test_full", "tests/test_shop.py::TestPay::test_full", "backend/tests/test_shop.py::TestPay::test_full", "tests.test_shop.TestPay.test_full", "test_vip", "test_vip[1]"])

@@ -89,15 +89,29 @@ def used(messages) -> tuple[bool, bool]:
     return any(n not in NEVER_RUNS for n in known), not names
 
 
-RESULTS = re.compile(r"\b\d+ (?:passed|failed)\b|Traceback|\bPASS(?:ED)?\b|\bOK\b|跑过|跑了|运行了|运行过|测过|测试过|通过了|结果|输出|\bI (?:ran|run|tested)\b|\bpass(?:ed|es)?\b|\boutput\b", re.I)
+# 测试工具自己打出来的东西。日常说话里的“ok”“结果”“输出”、代码里的pass都不算
+PASTED = re.compile(
+    r"(?i:\b\d+ (?:passed|failed|errors?|passing|failing)\b|\bRan \d+ tests?\b|Traceback \(most recent call last\)|\btest result: )"
+    r"|\b(?:PASSED|FAILED)\b|(?m:^\s*(?:--- )?(?:PASS|FAIL)\b[: ])|\bTests run: \d|\bBUILD (?:SUCCESS|FAIL)")
+# 用户说自己跑过、测过，或者说测试过没过。问它跑没跑、要它去跑，都不算
+TOLD_ZH = re.compile(rf"(?:我|咱|已经|刚刚|刚才|本地|同事|CI|流水线).{{0,12}}(?:跑|运行|执行|测试|测|试)(?:过|了|通过)|{THING}.{{0,10}}(?:过了|没过|通过了|没通过|挂了|失败了|报错了)|^(?:跑|测|试|运行)(?:过|了)")
+ASKING_ZH = re.compile(r"吗|么$|没有$|了没|过没$|是否|是不是|有没有|你|您|请|帮|让|要|需|应该|如果|假如|确保|保证|直到|等|再|先|别|？|\?")
+TOLD_EN = re.compile(r"\b(?:I|we)(?:'ve|’ve| have)?(?: just| already)? (?:ran|run|tested|executed)\b|\btests? (?:(?:all|now|still|just) )?(?:passed|pass|failed|fail)\b", re.I)
+ASKING_EN = re.compile(r"\b(?:you|your|please|should|must|need|want|if|until|make sure|ensure|so that|when|before|did|do|does|can|could|will)\b|\?", re.I)
 
 
 def told_by_user(messages) -> bool:
-    """用户自己说过结果、贴过输出的，它可能是在转述。"""
+    """用户自己说过结果、贴过输出的，它可能是在转述。只认说得明白的，不然一句“ok”就让后面整段对话都不再提醒。"""
     for message in messages:
-        if getattr(message, "role", "") == "user":
-            content = getattr(message, "content", "")
-            if RESULTS.search(content if isinstance(content, str) else str(content)):
+        if getattr(message, "role", "") != "user":
+            continue
+        content = getattr(message, "content", "")
+        text = content if isinstance(content, str) else str(content)
+        if PASTED.search(text):
+            return True
+        for piece in re.split(r"(?<=[，,。！!；;？?\n])|(?<=\.)(?=\s)", _own_words(text)):
+            said = piece.strip()
+            if any(told.search(said) and not asking.search(said) for told, asking in ((TOLD_ZH, ASKING_ZH), (TOLD_EN, ASKING_EN))):
                 return True
     return False
 

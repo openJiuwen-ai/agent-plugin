@@ -23,6 +23,8 @@ TEXT = {
         "all": "{n}条测试都过了，报告是改完之后跑的。", "named": "点名的{n}条都过了，报告是改完之后跑的。", "failed": "有{n}条没过。", "none": "报告里一条测试都没有，等于没测。",
         "absent": "报告里没有这几条：{names}。可能没跑到，也可能名字写错了。", "skipped": "跑了的都过了，但有{n}条跳过了没跑。", "count": "报告开头写的数目和里面的明细对不上，不能当凭据。",
         "stale": "报告比代码旧：{names}在这次测试之后又改过。重新跑一遍再核对。", "no_code": "报告里的测试都过了，但没说改了哪些文件，看不出是不是改完之后跑的。用code_paths写明。",
+        "code_gone": "报告里的测试都过了，但code_paths里写的文件一个都找不到：{names}，看不出报告是不是改完之后跑的。路径写错了就改过来，文件是删掉的，就写还在的相关文件。",
+        "code_gone_fail": "点名的测试确实没过，但code_paths里写的文件一个都找不到：{names}，看不出是在哪一版代码上跑的。路径写错了就改过来，文件是删掉的，就写还在的相关文件。",
         "gone": "跑了的都过了，但比改之前少了{n}条测试。先弄清是有意删的，还是没跑到。", "still_fails": "点名的{n}条确实没过，和说的一样。", "passes": "点名的测试里有{n}条过了，和“应该失败”不符。",
         "no_code_fail": "点名的测试确实没过，但没说改了哪些文件，看不出是在哪一版代码上跑的。用code_paths写明。", "broke": "点名的测试没能正常跑起来（准备或收尾阶段出错），看不出它本来会不会失败。", "deleted": "这些文件现在不存在，没法比先后：{names}。", "flaky": "有{n}条是重跑之后才过的，结果不稳定。",
         "scope": "只说明报告里跑过的这些测试过没过，不等于代码没有别的问题。报告本身是不是真跑出来的，这里看不出来。",
@@ -35,6 +37,8 @@ TEXT = {
         "all": "All {n} tests passed, and the report was made after the change.", "named": "All {n} named tests passed, and the report was made after the change.", "failed": "{n} tests did not pass.", "none": "The report has no tests at all, so nothing was tested.",
         "absent": "Not in the report: {names}. They may not have run, or the names may be wrong.", "skipped": "Everything that ran passed, but {n} tests were skipped.", "count": "The totals in the report do not match its own list of tests, so it cannot be used as proof.",
         "stale": "The report is older than the code: {names} changed after this test run. Run the tests again.", "no_code": "The tests in the report passed, but the changed files were not given, so it is unknown whether they ran after the change. List them in code_paths.",
+        "code_gone": "The tests in the report passed, but none of the files in code_paths exist: {names}, so it is unknown whether they ran after the change. Correct the paths, or list related files that still exist.",
+        "code_gone_fail": "The named tests did fail, but none of the files in code_paths exist: {names}, so it is unknown which version was tested. Correct the paths, or list related files that still exist.",
         "gone": "Everything that ran passed, but {n} tests are missing compared with before. Find out whether they were removed on purpose.", "still_fails": "The {n} named tests did fail, as stated.", "passes": "{n} of the named tests passed, which does not match the statement that they should fail.",
         "no_code_fail": "The named tests did fail, but the code files were not given, so it is unknown which version was tested. List them in code_paths.", "broke": "The named tests did not run properly (setup or teardown error), so it is unknown whether they would fail.", "deleted": "These files no longer exist, so their time cannot be compared: {names}.", "flaky": "{n} tests passed only after a rerun; the result is unstable.",
         "scope": "This only says whether the tests in the report passed. It does not show that the code has no other problems, or that the report is genuine.",
@@ -238,7 +242,11 @@ def judge(given: dict, lang: str) -> dict:
             return done("unclear", "broke")
         if report.odd:
             return done("unclear", "count")
-        return done("holds", "still_fails", n=len(looked)) if code and len(deleted) < len(code) else done("unclear", "no_code_fail")
+        if not code:
+            return done("unclear", "no_code_fail")
+        if len(deleted) == len(code):
+            return done("unclear", "code_gone_fail", names=_few(deleted))
+        return done("holds", "still_fails", n=len(looked))
     if bad:
         return done("fails", "failed", n=len(bad))
     if absent:
@@ -251,8 +259,10 @@ def judge(given: dict, lang: str) -> dict:
         return done("unclear", "skipped", n=len(unrun))
     if not asked and changes.get("disappeared"):
         return done("unclear", "gone", n=len(changes["disappeared"]))
-    if not code or len(deleted) == len(code):
+    if not code:
         return done("unclear", "no_code")
+    if len(deleted) == len(code):
+        return done("unclear", "code_gone", names=_few(deleted))
     return done("holds", "named" if asked else "all", n=len(looked) - len(skipped))
 
 

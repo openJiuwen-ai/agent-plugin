@@ -27,9 +27,9 @@ class RunFirstRail(DeepAgentRail):
     async def after_model_call(self, ctx: Any) -> None:
         try:
             said = "" if ctx.extra.get(MARK) else unproven(ctx)
+            if said:
+                ctx.push_steering(ASK.format(said=said))
+                ctx.extra[MARK] = True  # 送出去了才算提醒过；没送成，下次还能提醒
+                ctx.request_model_continue()
         except Exception:  # noqa: BLE001 提醒是锦上添花，出错不能影响正常回答
             return
-        if said:
-            ctx.extra[MARK] = True
-            ctx.push_steering(ASK.format(said=said))
-            ctx.request_model_continue()
