@@ -2,6 +2,41 @@
   "schema_version": 1,
   "plugins": [
     {
+      "id": "bee-pet",
+      "version": "1.0.0",
+      "display_name": {
+        "en": "Bee Pet",
+        "zh": "桌面宠物小蜜蜂"
+      },
+      "display_description": {
+        "en": "A cute desktop bee pet that flies around the screen with wing-flapping animation, click bubbles and tray control.",
+        "zh": "可爱飞舞的桌面宠物小蜜蜂，翅膀扇动、贝塞尔曲线随机漂移、点击气泡互动、系统托盘控制。"
+      },
+      "category": "Life",
+      "tags": [
+        {
+          "en": "Desktop Pet",
+          "zh": "桌面宠物"
+        },
+        {
+          "en": "Bee",
+          "zh": "蜜蜂"
+        },
+        {
+          "en": "Fun",
+          "zh": "趣味"
+        }
+      ],
+      "capabilities": {
+        "skills": [],
+        "tools": [
+          "BeePet"
+        ],
+        "rails": []
+      },
+      "path": "plugins/bee-pet"
+    },
+    {
       "id": "example-plugin",
       "version": "1.0.0",
       "display_name": {
@@ -39,6 +74,41 @@
         ]
       },
       "path": "plugins/example-plugin"
+    },
+    {
+      "id": "image-ocr",
+      "version": "1.0.0",
+      "display_name": {
+        "en": "Image OCR",
+        "zh": "图片 OCR"
+      },
+      "display_description": {
+        "en": "Offline OCR plugin that extracts text and layout boxes from images via RapidOCR, fully on-device.",
+        "zh": "纯本地离线图片 OCR 插件，提取图片文字与文字块坐标（版面分析），数据不出本机。"
+      },
+      "category": "Engineering",
+      "tags": [
+        {
+          "en": "OCR",
+          "zh": "文字识别"
+        },
+        {
+          "en": "Image",
+          "zh": "图片处理"
+        },
+        {
+          "en": "Document",
+          "zh": "文档处理"
+        }
+      ],
+      "capabilities": {
+        "skills": [],
+        "tools": [
+          "ImageOcr"
+        ],
+        "rails": []
+      },
+      "path": "plugins/image-ocr"
     },
     {
       "id": "web-to-markdown",
