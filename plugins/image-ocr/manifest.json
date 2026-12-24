@@ -1,0 +1,42 @@
+{
+  "version": "1.0.0",
+  "package_type": "plugin",
+  "id": "image-ocr",
+  "name": "图片 OCR",
+  "description": "本地离线图片 OCR：提取图片文字与版面布局信息",
+  "display_name": {
+    "en": "Image OCR",
+    "zh": "图片 OCR"
+  },
+  "display_description": {
+    "en": "Offline OCR plugin that extracts text and layout boxes from images via RapidOCR, fully on-device.",
+    "zh": "纯本地离线图片 OCR 插件，提取图片文字与文字块坐标（版面分析），数据不出本机。"
+  },
+  "category": "Engineering",
+  "source": "local",
+  "default_init_input": {
+    "en": "OCR this image: <image path>",
+    "zh": "识别这张图片的文字：<图片路径>"
+  },
+  "tags": [
+    { "en": "OCR", "zh": "文字识别" },
+    { "en": "Image", "zh": "图片处理" },
+    { "en": "Document", "zh": "文档处理" }
+  ],
+  "quick_inputs": [
+    { "en": "OCR this image: <image path>", "zh": "识别这张图片的文字：<图片路径>" },
+    { "en": "Extract text from this scanned image.", "zh": "把这张扫描图片里的文字提取出来。" },
+    { "en": "OCR this image and show the text layout.", "zh": "识别这张图片的文字并展示版面布局。" }
+  ],
+  "tools": [
+    {
+      "file": "tools/image_ocr_tool.py",
+      "class": "ImageOcr",
+      "display_name": { "en": "image_ocr", "zh": "图片OCR" },
+      "display_description": {
+        "en": "Offline OCR: extract text and layout boxes from a local image.",
+        "zh": "本地离线 OCR：从图片提取文字与文字块坐标（版面分析）。"
+      }
+    }
+  ]
+}

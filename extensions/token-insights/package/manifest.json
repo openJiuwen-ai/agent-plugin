@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "package_type": "extension",
+  "package": {
+    "id": "webui.token-insights",
+    "version": "1.0.0",
+    "domain": "agentserver"
+  },
+  "display": {
+    "name": {
+      "zh": "Token 消耗看板",
+      "en": "Token Insights"
+    },
+    "description": {
+      "zh": "按业务、项目、模型和会话查看本机 Token 用量，分析输入、输出与缓存命中。",
+      "en": "Explore local token usage by business, project, model and session."
+    },
+    "avatar": "assets/icon.png",
+    "tags": [
+      {
+        "zh": "用量分析",
+        "en": "Usage"
+      },
+      {
+        "zh": "业务统计",
+        "en": "Analytics"
+      }
+    ],
+    "details": {
+      "zh": "启用后点击 WorkSwarm 左侧的「Token」查看趋势与业务占比。点击会话可修改业务分类，支持日期筛选、隐藏名称及导出 CSV。仅在本机读取会话用量，展示的是 Token 数量。",
+      "en": "Select Tokens on the left rail to view usage trends. Group sessions, edit categories, filter by date and export CSV. Uses local ledgers only."
+    }
+  },
+  "extensions": [
+    {
+      "id": "main",
+      "runtime": "backend",
+      "module": "insights/extension.py"
+    }
+  ],
+  "ui": {
+    "apiVersion": 1,
+    "items": [
+      {
+        "type": "web.slot.contribution",
+        "id": "menu",
+        "slot": "application.menu",
+        "renderer": {
+          "kind": "webui-tree"
+        }
+      },
+      {
+        "type": "web.slot.contribution",
+        "id": "dashboard",
+        "slot": "application.menu.main",
+        "renderer": {
+          "kind": "webui-tree"
+        }
+      }
+    ]
+  },
+  "enable": true
+}

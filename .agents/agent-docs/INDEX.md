@@ -14,7 +14,25 @@ generated: true
 
 | 模块 |
 |---|
+| [extensions/token-insights](#module-extensions-token-insights) |
+| [tests/plugins/token-insights](#module-tests-plugins-token-insights) |
 | [未分类](#module-unclassified) |
+
+<a id="module-extensions-token-insights"></a>
+
+## extensions/token-insights
+
+| ID / 文档 | 类型 | 标题 | 作者 | 关联 D |
+|---|---|---|---|---|
+| [F_20261224_1631_token-insights](features/F_20261224_1631_token-insights.md) | F | WorkSwarm Token 消耗看板源码合入与验证 | 待确认 | 无独立 D：沿用已经在 WorkSwarm 验证的 1.0.0 扩展及其数据口径，本次只收录源码、打包入口和测试。 |
+
+<a id="module-tests-plugins-token-insights"></a>
+
+## tests/plugins/token-insights
+
+| ID / 文档 | 类型 | 标题 | 作者 | 关联 D |
+|---|---|---|---|---|
+| [F_20261224_1631_token-insights](features/F_20261224_1631_token-insights.md) | F | WorkSwarm Token 消耗看板源码合入与验证 | 待确认 | 无独立 D：沿用已经在 WorkSwarm 验证的 1.0.0 扩展及其数据口径，本次只收录源码、打包入口和测试。 |
 
 <a id="module-unclassified"></a>
 
