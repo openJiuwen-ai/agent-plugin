@@ -1,0 +1,96 @@
+{
+  "version": "1.0.0",
+  "package_type": "plugin",
+  "id": "patch-security-gate",
+  "name": "安全补丁门禁守卫",
+  "description": "面向代码修复与 PR 审查的补丁安全门禁插件：离线检测新增漏洞模式、硬编码密钥与测试阉割，并通过 Rail 在交付前自动提醒核验。",
+  "display_name": {
+    "en": "Patch Security Gate",
+    "zh": "安全补丁门禁守卫"
+  },
+  "display_description": {
+    "en": "Deterministic unified-diff security gate: detects newly introduced CWE risks, leaked secrets, and test tampering, with a Rail enforcing review before delivery.",
+    "zh": "离线审计代码补丁的新增漏洞、密钥泄露与测试阉割，并通过生命周期 Rail 在交付前自动提醒门禁核验。"
+  },
+  "category": "Engineering",
+  "source": "local",
+  "avatar": "",
+  "default_init_input": {
+    "en": "Audit this git diff for newly introduced security risks, hardcoded secrets, and test tampering before I open a PR.",
+    "zh": "帮我在提 PR 前对这份 git diff 做一次安全补丁门禁审计，检查有没有引入新漏洞、硬编码密钥或阉割测试。"
+  },
+  "tags": [
+    {
+      "en": "Security",
+      "zh": "安全门禁"
+    },
+    {
+      "en": "Code Review",
+      "zh": "补丁审查"
+    },
+    {
+      "en": "DevSecOps",
+      "zh": "开发安全"
+    }
+  ],
+  "quick_inputs": [
+    {
+      "en": "Audit this git diff for newly introduced security risks, hardcoded secrets, and test tampering before I open a PR.",
+      "zh": "帮我在提 PR 前对这份 git diff 做一次安全补丁门禁审计，检查有没有引入新漏洞、硬编码密钥或阉割测试。"
+    },
+    {
+      "en": "Check whether this patch deleted security assertions or added skip markers to make tests pass.",
+      "zh": "检查这个补丁有没有通过删除安全断言或添加 skip 来绕过测试。"
+    },
+    {
+      "en": "Review my vulnerability fix diff and issue a structured PASS/WARN/BLOCK security gate report.",
+      "zh": "审查我的漏洞修复 diff，并生成结构化的 PASS/WARN/BLOCK 补丁放行单。"
+    }
+  ],
+  "skills": [
+    {
+      "dir": "./skills/patch-security-gate",
+      "mode": "all"
+    }
+  ],
+  "tools": [
+    {
+      "file": "tools/audit_patch_diff_tool.py",
+      "class": "AuditPatchDiffTool",
+      "display_name": {
+        "en": "Audit Patch Diff",
+        "zh": "补丁安全门禁审计"
+      },
+      "display_description": {
+        "en": "Parses a unified diff to detect newly introduced CWE patterns, hardcoded secrets, sensitive surface changes, and scope creep.",
+        "zh": "解析 unified diff，区分增删行检测新增 CWE 风险、硬编码密钥、敏感面改动与范围膨胀。"
+      }
+    },
+    {
+      "file": "tools/check_test_tampering_tool.py",
+      "class": "CheckTestTamperingTool",
+      "display_name": {
+        "en": "Check Test Tampering",
+        "zh": "测试阉割与覆盖核验"
+      },
+      "display_description": {
+        "en": "Inspects test file hunks in a diff for deleted assertions, added skip/xfail markers, deleted test cases, and expected file coverage.",
+        "zh": "核查补丁测试块中是否删除断言、新增 skip/xfail、删除用例，以及是否覆盖预期目标文件。"
+      }
+    }
+  ],
+  "rails": [
+    {
+      "file": "rails/patch_security_rail.py",
+      "class": "PatchSecurityRail",
+      "display_name": {
+        "en": "Patch Security Gate Rail",
+        "zh": "补丁门禁守卫 Rail"
+      },
+      "display_description": {
+        "en": "Monitors tool calls for unverified diffs or unresolved BLOCK verdicts and injects a one-shot gate reminder before model reply.",
+        "zh": "监听会话中的补丁改动与未清零 BLOCK 裁决，在模型交付前通过 PromptSection 自动提醒完成复验。"
+      }
+    }
+  ]
+}
