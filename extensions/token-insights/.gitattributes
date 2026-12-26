@@ -1,0 +1,2 @@
+# Preserve the exact bytes of the WorkSwarm 1.0.0 package across checkouts.
+package/** -text
