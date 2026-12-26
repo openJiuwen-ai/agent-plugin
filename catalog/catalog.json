@@ -111,6 +111,46 @@
       "path": "plugins/image-ocr"
     },
     {
+      "id": "patch-security-gate",
+      "version": "1.0.0",
+      "display_name": {
+        "en": "Patch Security Gate",
+        "zh": "安全补丁门禁守卫"
+      },
+      "display_description": {
+        "en": "Deterministic unified-diff security gate: detects newly introduced CWE risks, leaked secrets, and test tampering, with a Rail enforcing review before delivery.",
+        "zh": "离线审计代码补丁的新增漏洞、密钥泄露与测试阉割，并通过生命周期 Rail 在交付前自动提醒门禁核验。"
+      },
+      "category": "Engineering",
+      "tags": [
+        {
+          "en": "Security",
+          "zh": "安全门禁"
+        },
+        {
+          "en": "Code Review",
+          "zh": "补丁审查"
+        },
+        {
+          "en": "DevSecOps",
+          "zh": "开发安全"
+        }
+      ],
+      "capabilities": {
+        "skills": [
+          "patch-security-gate"
+        ],
+        "tools": [
+          "AuditPatchDiffTool",
+          "CheckTestTamperingTool"
+        ],
+        "rails": [
+          "PatchSecurityRail"
+        ]
+      },
+      "path": "plugins/patch-security-gate"
+    },
+    {
       "id": "web-to-markdown",
       "version": "1.0.0",
       "display_name": {
