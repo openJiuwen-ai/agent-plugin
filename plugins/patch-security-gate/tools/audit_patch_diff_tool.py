@@ -35,7 +35,7 @@ _RISK_RULES: tuple[tuple[str, str, str, str, str, re.Pattern[str]], ...] = (
         "新增子进程 shell=True 或 shell 命令执行调用，存在命令注入风险",
         "改用参数列表形式调用 subprocess.run([...], shell=False) 或 create_subprocess_exec",
         re.compile(
-            r"\b(?:subprocess\.\w+\([^)]*shell\s*=\s*True|os\.system\s*\(|os\.popen\s*\(|create_subprocess_shell\s*\()"
+            r"\b(?:subprocess\.\w+\([^\n]*?shell\s*=\s*True|os\.system\s*\(|os\.popen\s*\(|create_subprocess_shell\s*\()"
         ),
     ),
     (
@@ -199,6 +199,9 @@ def _parse_unified_diff(diff_text: str) -> list[dict[str, Any]]:
     current: dict[str, Any] | None = None
     old_line = 0
     new_line = 0
+    in_hunk = False
+    rem_old = 0
+    rem_new = 0
 
     for raw_line in diff_text.splitlines():
         git_match = _DIFF_GIT_RE.match(raw_line)
@@ -210,9 +213,12 @@ def _parse_unified_diff(diff_text: str) -> list[dict[str, Any]]:
                 "removed": [],
             }
             files.append(current)
+            in_hunk = False
+            rem_old = 0
+            rem_new = 0
             continue
 
-        if raw_line.startswith("--- "):
+        if not in_hunk and raw_line.startswith("--- "):
             path = _normalize_diff_path(raw_line[4:].split("\t", 1)[0])
             if current is None:
                 current = {"old_path": path, "new_path": path, "added": [], "removed": []}
@@ -221,7 +227,7 @@ def _parse_unified_diff(diff_text: str) -> list[dict[str, Any]]:
                 current["old_path"] = path
             continue
 
-        if raw_line.startswith("+++ "):
+        if not in_hunk and raw_line.startswith("+++ "):
             path = _normalize_diff_path(raw_line[4:].split("\t", 1)[0])
             if current is None:
                 current = {"old_path": path, "new_path": path, "added": [], "removed": []}
@@ -233,21 +239,36 @@ def _parse_unified_diff(diff_text: str) -> list[dict[str, Any]]:
         hunk_match = _HUNK_RE.match(raw_line)
         if hunk_match and current is not None:
             old_line = int(hunk_match.group(1))
+            rem_old = int(hunk_match.group(2)) if hunk_match.group(2) is not None else 1
             new_line = int(hunk_match.group(3))
+            rem_new = int(hunk_match.group(4)) if hunk_match.group(4) is not None else 1
+            in_hunk = True
             continue
 
-        if current is None:
+        if current is None or not in_hunk:
             continue
 
-        if raw_line.startswith("+") and not raw_line.startswith("+++"):
+        if raw_line.startswith("+"):
             current["added"].append((new_line, raw_line[1:]))
             new_line += 1
-        elif raw_line.startswith("-") and not raw_line.startswith("---"):
+            rem_new = max(0, rem_new - 1)
+        elif raw_line.startswith("-"):
             current["removed"].append((old_line, raw_line[1:]))
             old_line += 1
+            rem_old = max(0, rem_old - 1)
         elif raw_line.startswith(" "):
             old_line += 1
             new_line += 1
+            rem_old = max(0, rem_old - 1)
+            rem_new = max(0, rem_new - 1)
+        elif raw_line.startswith("\\"):
+            continue
+        else:
+            in_hunk = False
+            continue
+
+        if rem_old == 0 and rem_new == 0:
+            in_hunk = False
 
     return files
 

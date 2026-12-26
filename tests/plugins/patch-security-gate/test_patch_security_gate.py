@@ -304,3 +304,107 @@ def test_patch_security_rail_lifecycle_and_prompt_cleanup(plugin_modules):
     rail.uninit(agent)
     assert rail.last_verdict is None
     assert rail.pending_diff is False
+
+
+def test_audit_patch_diff_catches_nested_parens_shell_true_and_hunk_dashes(plugin_modules):
+    diff = """diff --git a/app/exec.py b/app/exec.py
+--- a/app/exec.py
++++ b/app/exec.py
+@@ -1,2 +1,4 @@
+--- old sql comment
++    ++ count
++    subprocess.Popen(" ".join(parts), shell=True)
+     return 0
+"""
+    tool = plugin_modules.audit.AuditPatchDiffTool()
+    res = asyncio.run(tool.invoke({"diff_text": diff}))
+    assert res["success"] is True
+    assert res["verdict"] == "BLOCK"
+    assert res["summary"]["files_changed"] == 1
+    assert any(
+        f["rule_id"] == "SHELL_TRUE_EXEC" and f["file"] == "app/exec.py"
+        for f in res["findings"]
+    )
+
+
+def test_check_test_tampering_ignores_comments_and_uses_path_boundary(plugin_modules):
+    diff = """diff --git a/tests/test_auth.py b/tests/test_auth.py
+--- a/tests/test_auth.py
++++ b/tests/test_auth.py
+@@ -1,3 +1,3 @@
+-# assert old comment
++# do not use @pytest.mark.skip here
+ def test_ok():
+     assert True
+"""
+    tool = plugin_modules.tamper.CheckTestTamperingTool()
+    res = asyncio.run(tool.invoke({"diff_text": diff, "expected_files": ["auth.py"]}))
+    assert res["success"] is True
+    assert res["verdict"] == "WARN"
+    rule_ids = {f["rule_id"] for f in res["tampering_findings"]}
+    assert "ASSERTION_REMOVED" not in rule_ids
+    assert "TEST_SKIPPED" not in rule_ids
+    assert "EXPECTED_FILE_UNTOUCHED" in rule_ids
+    assert res["expected_file_coverage"]["missing"] == ["auth.py"]
+
+
+def test_patch_security_rail_keeps_block_sticky_across_other_tool_pass(plugin_modules):
+    sections: dict[str, object] = {}
+
+    class _FakePromptBuilder:
+        def add_section(self, section):
+            sections[section.name] = section
+
+        def remove_section(self, name: str):
+            sections.pop(name, None)
+
+    agent = SimpleNamespace(system_prompt_builder=_FakePromptBuilder())
+    rail = plugin_modules.rail.PatchSecurityRail()
+    rail.init(agent)
+
+    # audit_patch_diff returns BLOCK
+    rail.after_tool_call(
+        SimpleNamespace(
+            inputs={
+                "tool_name": "audit_patch_diff",
+                "tool_result": {"success": True, "verdict": "BLOCK", "summary": {"block_count": 2}},
+            }
+        )
+    )
+    # check_test_tampering returns PASS -> must NOT clear audit_patch_diff's BLOCK
+    rail.after_tool_call(
+        SimpleNamespace(
+            inputs={
+                "tool_name": "check_test_tampering",
+                "tool_result": {"success": True, "verdict": "PASS", "tampering_findings": []},
+            }
+        )
+    )
+    assert rail.last_verdict == "BLOCK"
+    rail.before_model_call(SimpleNamespace())
+    assert "patch_security_gate_reminder" in sections
+    assert "BLOCK" in sections["patch_security_gate_reminder"].content["en"]
+
+    # Reverse: audit_patch_diff PASS must NOT clear check_test_tampering BLOCK
+    rail.after_tool_call(
+        SimpleNamespace(
+            inputs={
+                "tool_name": "check_test_tampering",
+                "tool_result": {
+                    "success": True,
+                    "verdict": "BLOCK",
+                    "tampering_findings": [{"severity": "BLOCK"}],
+                },
+            }
+        )
+    )
+    rail.after_tool_call(
+        SimpleNamespace(
+            inputs={
+                "tool_name": "audit_patch_diff",
+                "tool_result": {"success": True, "verdict": "PASS", "summary": {"block_count": 0}},
+            }
+        )
+    )
+    assert rail.last_verdict == "BLOCK"
+    rail.uninit(agent)

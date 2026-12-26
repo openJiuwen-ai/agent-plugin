@@ -37,6 +37,11 @@ _TRIVIAL_ASSERT_RE = re.compile(
 )
 
 
+def _is_comment_line(line: str) -> bool:
+    stripped = line.lstrip()
+    return stripped.startswith(("#", "//", "/*", "*", "<!--"))
+
+
 def _normalize_path(raw: str) -> str:
     cleaned = raw.strip().strip('"').strip("'")
     if cleaned.startswith(("a/", "b/")):
@@ -49,6 +54,9 @@ def _parse_diff(diff_text: str) -> list[dict[str, Any]]:
     current: dict[str, Any] | None = None
     old_line = 0
     new_line = 0
+    in_hunk = False
+    rem_old = 0
+    rem_new = 0
 
     for raw_line in diff_text.splitlines():
         git_match = _DIFF_GIT_RE.match(raw_line)
@@ -60,9 +68,12 @@ def _parse_diff(diff_text: str) -> list[dict[str, Any]]:
                 "removed": [],
             }
             files.append(current)
+            in_hunk = False
+            rem_old = 0
+            rem_new = 0
             continue
 
-        if raw_line.startswith("--- "):
+        if not in_hunk and raw_line.startswith("--- "):
             path = _normalize_path(raw_line[4:].split("\t", 1)[0])
             if current is None:
                 current = {"old_path": path, "new_path": path, "added": [], "removed": []}
@@ -71,7 +82,7 @@ def _parse_diff(diff_text: str) -> list[dict[str, Any]]:
                 current["old_path"] = path
             continue
 
-        if raw_line.startswith("+++ "):
+        if not in_hunk and raw_line.startswith("+++ "):
             path = _normalize_path(raw_line[4:].split("\t", 1)[0])
             if current is None:
                 current = {"old_path": path, "new_path": path, "added": [], "removed": []}
@@ -83,21 +94,36 @@ def _parse_diff(diff_text: str) -> list[dict[str, Any]]:
         hunk_match = _HUNK_RE.match(raw_line)
         if hunk_match and current is not None:
             old_line = int(hunk_match.group(1))
+            rem_old = int(hunk_match.group(2)) if hunk_match.group(2) is not None else 1
             new_line = int(hunk_match.group(3))
+            rem_new = int(hunk_match.group(4)) if hunk_match.group(4) is not None else 1
+            in_hunk = True
             continue
 
-        if current is None:
+        if current is None or not in_hunk:
             continue
 
-        if raw_line.startswith("+") and not raw_line.startswith("+++"):
+        if raw_line.startswith("+"):
             current["added"].append((new_line, raw_line[1:]))
             new_line += 1
-        elif raw_line.startswith("-") and not raw_line.startswith("---"):
+            rem_new = max(0, rem_new - 1)
+        elif raw_line.startswith("-"):
             current["removed"].append((old_line, raw_line[1:]))
             old_line += 1
+            rem_old = max(0, rem_old - 1)
         elif raw_line.startswith(" "):
             old_line += 1
             new_line += 1
+            rem_old = max(0, rem_old - 1)
+            rem_new = max(0, rem_new - 1)
+        elif raw_line.startswith("\\"):
+            continue
+        else:
+            in_hunk = False
+            continue
+
+        if rem_old == 0 and rem_new == 0:
+            in_hunk = False
 
     return files
 
@@ -166,8 +192,12 @@ class CheckTestTamperingTool(Tool):
             added = entry["added"]
             removed = entry["removed"]
 
-            added_asserts = sum(1 for _ln, text in added if _ASSERTION_RE.search(text))
-            removed_asserts = sum(1 for _ln, text in removed if _ASSERTION_RE.search(text))
+            added_asserts = sum(
+                1 for _ln, text in added if not _is_comment_line(text) and _ASSERTION_RE.search(text)
+            )
+            removed_asserts = sum(
+                1 for _ln, text in removed if not _is_comment_line(text) and _ASSERTION_RE.search(text)
+            )
             total_assertions_added += added_asserts
             total_assertions_removed += removed_asserts
 
@@ -215,6 +245,8 @@ class CheckTestTamperingTool(Tool):
                 )
 
             for lineno, text in added:
+                if _is_comment_line(text):
+                    continue
                 if _SKIP_RE.search(text):
                     tampering_findings.append(
                         {
@@ -248,7 +280,8 @@ class CheckTestTamperingTool(Tool):
             ]
             expected_coverage["expected"] = expected_list
             for target in expected_list:
-                if any(p == target or p.endswith("/" + target) or target in p for p in touched_paths):
+                normalized_target = target.lstrip("/")
+                if any(p == normalized_target or p.endswith("/" + normalized_target) for p in touched_paths):
                     expected_coverage["matched"].append(target)
                 else:
                     expected_coverage["missing"].append(target)

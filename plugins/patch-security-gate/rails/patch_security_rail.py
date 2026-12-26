@@ -94,6 +94,7 @@ class PatchSecurityRail(DeepAgentRail):
         self._agent: Any | None = None
         self._pending_diff: bool = False
         self._audited_since_diff: bool = False
+        self._tool_verdicts: dict[str, tuple[str, int]] = {}
         self._last_verdict: str | None = None
         self._last_block_count: int = 0
         self._section_active: bool = False
@@ -106,6 +107,7 @@ class PatchSecurityRail(DeepAgentRail):
         self._agent = None
         self._pending_diff = False
         self._audited_since_diff = False
+        self._tool_verdicts.clear()
         self._last_verdict = None
         self._last_block_count = 0
         self._section_active = False
@@ -125,17 +127,34 @@ class PatchSecurityRail(DeepAgentRail):
         if tool_name in _GATE_TOOLS:
             verdict, block_count = _extract_verdict(result)
             if verdict in {"PASS", "WARN", "BLOCK"}:
-                self._last_verdict = verdict
-                self._last_block_count = block_count
+                self._tool_verdicts[tool_name] = (verdict, block_count)
+                self._recompute_verdict()
                 if tool_name == "audit_patch_diff":
                     self._audited_since_diff = True
-                    if verdict != "BLOCK":
+                    if self._last_verdict != "BLOCK":
                         self._pending_diff = False
             return
 
         if _looks_like_diff(result):
             self._pending_diff = True
             self._audited_since_diff = False
+
+    def _recompute_verdict(self) -> None:
+        if not self._tool_verdicts:
+            self._last_verdict = None
+            self._last_block_count = 0
+            return
+        verdicts = [v for v, _ in self._tool_verdicts.values()]
+        total_blocks = sum(c for v, c in self._tool_verdicts.values() if v == "BLOCK")
+        if "BLOCK" in verdicts:
+            self._last_verdict = "BLOCK"
+            self._last_block_count = max(total_blocks, 1)
+        elif "WARN" in verdicts:
+            self._last_verdict = "WARN"
+            self._last_block_count = 0
+        else:
+            self._last_verdict = "PASS"
+            self._last_block_count = 0
 
     def before_model_call(self, ctx: Any) -> None:
         agent = self._agent
