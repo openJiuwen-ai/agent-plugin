@@ -111,6 +111,43 @@
       "path": "plugins/image-ocr"
     },
     {
+      "id": "plugin-dependency-graph",
+      "version": "1.0.0",
+      "display_name": {
+        "en": "Plugin Dependency Graph",
+        "zh": "插件依赖图体检"
+      },
+      "display_description": {
+        "en": "Offline dependency graph check for cycles, missing references, capability name conflicts and topological install order.",
+        "zh": "离线体检插件依赖图，找出循环依赖、缺失依赖、能力名冲突并给出拓扑安装顺序。"
+      },
+      "category": "Engineering",
+      "tags": [
+        {
+          "en": "Dependency Graph",
+          "zh": "依赖图"
+        },
+        {
+          "en": "Cycle Detection",
+          "zh": "循环检测"
+        },
+        {
+          "en": "Conflict Check",
+          "zh": "冲突检测"
+        }
+      ],
+      "capabilities": {
+        "skills": [
+          "dependency-graph-check"
+        ],
+        "tools": [
+          "CheckDependencyGraphTool"
+        ],
+        "rails": []
+      },
+      "path": "plugins/plugin-dependency-graph"
+    },
+    {
       "id": "web-to-markdown",
       "version": "1.0.0",
       "display_name": {
