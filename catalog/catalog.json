@@ -111,6 +111,43 @@
       "path": "plugins/image-ocr"
     },
     {
+      "id": "skill-spec-lint",
+      "version": "1.0.0",
+      "display_name": {
+        "en": "Skill Spec Lint",
+        "zh": "Skill 规范预检"
+      },
+      "display_description": {
+        "en": "Strict SKILL.md frontmatter preflight matching Hub server rules: fences, required fields, role ID uniqueness and duplicate keys.",
+        "zh": "按 Hub 服务端严格规则预检 SKILL.md frontmatter：围栏、必填字段、角色 ID 唯一性与重复键。"
+      },
+      "category": "Engineering",
+      "tags": [
+        {
+          "en": "SKILL.md",
+          "zh": "SKILL.md"
+        },
+        {
+          "en": "Frontmatter",
+          "zh": "Frontmatter"
+        },
+        {
+          "en": "Publish Preflight",
+          "zh": "发布预检"
+        }
+      ],
+      "capabilities": {
+        "skills": [
+          "skill-spec-doctor"
+        ],
+        "tools": [
+          "LintSkillSpecTool"
+        ],
+        "rails": []
+      },
+      "path": "plugins/skill-spec-lint"
+    },
+    {
       "id": "web-to-markdown",
       "version": "1.0.0",
       "display_name": {
