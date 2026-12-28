@@ -111,6 +111,43 @@
       "path": "plugins/image-ocr"
     },
     {
+      "id": "tool-payload-json-guard",
+      "version": "1.0.0",
+      "display_name": {
+        "en": "Tool Payload JSON Guard",
+        "zh": "工具载荷 JSON 守卫"
+      },
+      "display_description": {
+        "en": "Check tool call payloads for JSON-serializability and schema drift, flagging sets, bytes, NaN/Inf and custom objects.",
+        "zh": "离线体检工具调用载荷的 JSON 可序列化性与 Schema 类型漂移，找出 set、bytes、NaN/Inf 与自定义对象。"
+      },
+      "category": "Engineering",
+      "tags": [
+        {
+          "en": "JSON Safety",
+          "zh": "JSON 安全"
+        },
+        {
+          "en": "Tool Payload",
+          "zh": "工具载荷"
+        },
+        {
+          "en": "Schema Check",
+          "zh": "Schema 校验"
+        }
+      ],
+      "capabilities": {
+        "skills": [
+          "tool-payload-hygiene"
+        ],
+        "tools": [
+          "CheckToolPayloadTool"
+        ],
+        "rails": []
+      },
+      "path": "plugins/tool-payload-json-guard"
+    },
+    {
       "id": "web-to-markdown",
       "version": "1.0.0",
       "display_name": {

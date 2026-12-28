@@ -1,0 +1,70 @@
+{
+  "version": "1.0.0",
+  "package_type": "plugin",
+  "id": "tool-payload-json-guard",
+  "name": "工具载荷 JSON 守卫",
+  "description": "离线体检工具调用参数与返回载荷的 JSON 可序列化性，找出 set、bytes、NaN/Inf、自定义对象与 Schema 类型漂移。",
+  "display_name": {
+    "en": "Tool Payload JSON Guard",
+    "zh": "工具载荷 JSON 守卫"
+  },
+  "display_description": {
+    "en": "Check tool call payloads for JSON-serializability and schema drift, flagging sets, bytes, NaN/Inf and custom objects.",
+    "zh": "离线体检工具调用载荷的 JSON 可序列化性与 Schema 类型漂移，找出 set、bytes、NaN/Inf 与自定义对象。"
+  },
+  "category": "Engineering",
+  "source": "local",
+  "avatar": "",
+  "default_init_input": {
+    "en": "Check whether this tool call payload is JSON-serializable and matches its declared input schema.",
+    "zh": "帮我检查这份工具调用载荷能否序列化为 JSON，以及是否符合声明的参数 Schema。"
+  },
+  "tags": [
+    {
+      "en": "JSON Safety",
+      "zh": "JSON 安全"
+    },
+    {
+      "en": "Tool Payload",
+      "zh": "工具载荷"
+    },
+    {
+      "en": "Schema Check",
+      "zh": "Schema 校验"
+    }
+  ],
+  "quick_inputs": [
+    {
+      "en": "Check whether this tool call payload is JSON-serializable and matches its declared input schema.",
+      "zh": "帮我检查这份工具调用载荷能否序列化为 JSON，以及是否符合声明的参数 Schema。"
+    },
+    {
+      "en": "Find non-JSON-serializable Python set or bytes objects inside my tool arguments.",
+      "zh": "找出我的工具参数里不能 JSON 序列化的 Python set 或 bytes 对象。"
+    },
+    {
+      "en": "Detect NaN, Infinity and schema type mismatches in a tool.call event payload.",
+      "zh": "检测 tool.call 事件载荷里的 NaN、Infinity 与 Schema 类型不匹配。"
+    }
+  ],
+  "skills": [
+    {
+      "dir": "./skills/tool-payload-hygiene",
+      "mode": "all"
+    }
+  ],
+  "tools": [
+    {
+      "file": "tools/check_tool_payload_tool.py",
+      "class": "CheckToolPayloadTool",
+      "display_name": {
+        "en": "Check Tool Payload Tool",
+        "zh": "工具载荷体检工具"
+      },
+      "display_description": {
+        "en": "AST-based JSON-serializability and schema compatibility check for tool call argument payloads.",
+        "zh": "基于 AST 检查工具调用载荷的 JSON 可序列化性与 Schema 兼容性。"
+      }
+    }
+  ]
+}
