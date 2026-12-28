@@ -111,6 +111,43 @@
       "path": "plugins/image-ocr"
     },
     {
+      "id": "openapi-endpoint-guide",
+      "version": "1.0.0",
+      "display_name": {
+        "en": "OpenAPI Endpoint Guide",
+        "zh": "OpenAPI 接口速查"
+      },
+      "display_description": {
+        "en": "Turn a local OpenAPI 3 or Swagger 2 JSON spec into an endpoint reference table and ready-to-edit curl examples, fully offline.",
+        "zh": "把本地 OpenAPI / Swagger JSON 整理为端点清单与 curl 示例。"
+      },
+      "category": "Engineering",
+      "tags": [
+        {
+          "en": "OpenAPI",
+          "zh": "OpenAPI"
+        },
+        {
+          "en": "API Reference",
+          "zh": "接口文档"
+        },
+        {
+          "en": "curl",
+          "zh": "curl"
+        }
+      ],
+      "capabilities": {
+        "skills": [
+          "openapi-endpoint-guide"
+        ],
+        "tools": [
+          "OpenApiEndpointGuideTool"
+        ],
+        "rails": []
+      },
+      "path": "plugins/openapi-endpoint-guide"
+    },
+    {
       "id": "web-to-markdown",
       "version": "1.0.0",
       "display_name": {
