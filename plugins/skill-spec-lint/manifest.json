@@ -1,0 +1,70 @@
+{
+  "version": "1.0.0",
+  "package_type": "plugin",
+  "id": "skill-spec-lint",
+  "name": "Skill 规范预检",
+  "description": "按服务端严格口径预检 SKILL.md frontmatter 围栏、必填字段、角色 ID 唯一性与重复键，避免本地通过却被 Hub 拒收。",
+  "display_name": {
+    "en": "Skill Spec Lint",
+    "zh": "Skill 规范预检"
+  },
+  "display_description": {
+    "en": "Strict SKILL.md frontmatter preflight matching Hub server rules: fences, required fields, role ID uniqueness and duplicate keys.",
+    "zh": "按 Hub 服务端严格规则预检 SKILL.md frontmatter：围栏、必填字段、角色 ID 唯一性与重复键。"
+  },
+  "category": "Engineering",
+  "source": "local",
+  "avatar": "",
+  "default_init_input": {
+    "en": "Preflight this SKILL.md frontmatter with strict Hub server rules before publishing.",
+    "zh": "发布前按 Hub 服务端严格规则预检这份 SKILL.md 的 frontmatter。"
+  },
+  "tags": [
+    {
+      "en": "SKILL.md",
+      "zh": "SKILL.md"
+    },
+    {
+      "en": "Frontmatter",
+      "zh": "Frontmatter"
+    },
+    {
+      "en": "Publish Preflight",
+      "zh": "发布预检"
+    }
+  ],
+  "quick_inputs": [
+    {
+      "en": "Preflight this SKILL.md frontmatter with strict Hub server rules before publishing.",
+      "zh": "发布前按 Hub 服务端严格规则预检这份 SKILL.md 的 frontmatter。"
+    },
+    {
+      "en": "Check whether my frontmatter closing fence '----' or '--- trailing' will be rejected by the server.",
+      "zh": "检查我的 frontmatter 闭合围栏 ---- 或 --- trailing 会不会被服务端拒绝。"
+    },
+    {
+      "en": "Find duplicate role IDs in a swarm-skill / team-skill frontmatter.",
+      "zh": "找出 swarm-skill / team-skill frontmatter 中重复的角色 ID。"
+    }
+  ],
+  "skills": [
+    {
+      "dir": "./skills/skill-spec-doctor",
+      "mode": "all"
+    }
+  ],
+  "tools": [
+    {
+      "file": "tools/lint_skill_spec_tool.py",
+      "class": "LintSkillSpecTool",
+      "display_name": {
+        "en": "Lint Skill Spec Tool",
+        "zh": "Skill 规范预检工具"
+      },
+      "display_description": {
+        "en": "Line-based strict frontmatter parser reporting fence errors, required field drift, duplicate keys and duplicate role IDs.",
+        "zh": "按行严格解析 frontmatter，报告围栏错误、必填字段缺失、重复键与重复角色 ID。"
+      }
+    }
+  ]
+}
