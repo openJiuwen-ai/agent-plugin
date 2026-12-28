@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from types import ModuleType
+from unittest.mock import patch
 
 import hot_load_worker
 
@@ -30,9 +32,16 @@ def test_relative_import_within_package(tmp_path: Path):
         "from .helper import VALUE\n\nANSWER = VALUE + 1\n", encoding="utf-8"
     )
 
-    package_name = hot_load_worker._ensure_package_namespace(pkg)
-    module = hot_load_worker._load_module(pkg, "tools/greeter_tool.py", package_name)
-    assert module.ANSWER == 43
+    # run() 会先导入 SDK。这里只需要包根，保留真实包内查找和相对导入。
+    # 退出后恢复 sys.modules，避免合成包影响后续 SDK 探测。
+    with patch.dict(sys.modules):
+        if "openjiuwen" not in sys.modules:
+            root = ModuleType("openjiuwen")
+            root.__path__ = []
+            sys.modules["openjiuwen"] = root
+        package_name = hot_load_worker._ensure_package_namespace(pkg)
+        module = hot_load_worker._load_module(pkg, "tools/greeter_tool.py", package_name)
+        assert module.ANSWER == 43
 
 
 def test_absolute_sibling_import_within_package(tmp_path: Path):
