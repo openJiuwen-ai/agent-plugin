@@ -1,0 +1,291 @@
+# Copyright (c) Huawei Technologies Co., Ltd. 2026. All rights reserved.
+
+"""tool-result-projection 行为测试。"""
+
+from __future__ import annotations
+
+import asyncio
+import importlib.util
+import inspect
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+pytest.importorskip("openjiuwen")
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+PLUGIN_DIR = REPO_ROOT / "plugins" / "tool-result-projection"
+TOOL_PATH = PLUGIN_DIR / "tools" / "project_tool_result_tool.py"
+RAIL_PATH = PLUGIN_DIR / "rails" / "tool_result_budget_rail.py"
+
+_DUMMY_SECRET = "sk-live-" + "abcdefgh"
+_DUMMY_AWS = "AKIA" + "IOSFODNN7EXAMPLE"
+_PEM_BEGIN = "-----BEGIN " + "RSA PRIVATE KEY-----"
+_PEM_END = "-----END " + "RSA PRIVATE KEY-----"
+_DUMMY_ACCESS_TOKEN = "secretVal" + "ue123456"
+
+
+def _load(path: Path, name: str):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture(scope="module")
+def tool():
+    return _load(TOOL_PATH, "project_tool_result_tool_under_test").ProjectToolResultTool()
+
+
+@pytest.fixture(scope="module")
+def rail_module():
+    return _load(RAIL_PATH, "tool_result_budget_rail_under_test")
+
+
+def _invoke(tool, **kwargs):
+    return asyncio.run(tool.invoke(kwargs))
+
+
+def test_is_real_tool(tool):
+    from openjiuwen.core.foundation.tool import Tool
+
+    assert isinstance(tool, Tool)
+    assert tool.card.id == "project_tool_result"
+    assert tool.card.input_params["properties"]["result"]["type"] == "string"
+
+
+def test_missing_result(tool):
+    assert _invoke(tool)["success"] is False
+
+
+def test_invalid_budget(tool):
+    assert _invoke(tool, result="{}", max_chars=0)["success"] is False
+    assert _invoke(tool, result="{}", max_array_items=-1)["success"] is False
+    assert _invoke(tool, result="{}", max_total_chars=0)["success"] is False
+    assert _invoke(tool, result="{}", sensitive_keys="bad")["success"] is False
+
+
+def test_redacts_bearer_and_nested_keys(tool):
+    payload = {
+        "headers": {"Authorization": "Bearer abcDEF123456xyz", "Content-Type": "application/json"},
+        "nested": [{"api_key": _DUMMY_SECRET, "note": "Token secretTokenValue123"}],
+    }
+    res = _invoke(tool, result=json.dumps(payload))
+    assert res["success"] is True
+    assert res["redacted"] is True
+    assert "abcDEF123456xyz" not in res["projected"]
+    assert _DUMMY_SECRET not in res["projected"]
+    assert "secretTokenValue123" not in res["projected"]
+    data = json.loads(res["projected"])
+    assert data["headers"]["Authorization"] == "[REDACTED]"
+    assert data["headers"]["Content-Type"] == "application/json"
+    assert data["nested"][0]["api_key"] == "[REDACTED]"
+    assert "Token [REDACTED]" in data["nested"][0]["note"]
+    assert res["stats"]["redacted_keys"] == 2
+    assert res["stats"]["redacted_values"] == 1
+
+
+def test_safe_token_fields_are_not_over_redacted(tool):
+    res = _invoke(
+        tool,
+        result=json.dumps(
+            {
+                "max_tokens": 4096,
+                "token_count": 12,
+                "tokenizer": "bpe",
+                "access_token": _DUMMY_ACCESS_TOKEN,
+            }
+        ),
+    )
+    assert res["success"] is True
+    data = json.loads(res["projected"])
+    assert data["max_tokens"] == 4096
+    assert data["token_count"] == 12
+    assert data["tokenizer"] == "bpe"
+    assert data["access_token"] == "[REDACTED]"
+
+
+def test_embedded_json_string_keys_are_redacted(tool):
+    inner = json.dumps({"api_key": _DUMMY_SECRET, "authorization": "Bearer xyzABC123456"})
+    res = _invoke(tool, result=json.dumps({"body": inner}))
+    assert res["success"] is True
+    assert _DUMMY_SECRET not in res["projected"]
+    assert "xyzABC123456" not in res["projected"]
+    assert res["redacted"] is True
+
+
+def test_redacts_kv_aws_and_pem_without_scheme(tool):
+    text = (
+        "query ?api_key=" + _DUMMY_SECRET
+        + " AWS AccessKeyId=" + _DUMMY_AWS + " "
+        + _PEM_BEGIN + "FAKEKEYDATA" + _PEM_END
+    )
+    res = _invoke(tool, result=text)
+    assert res["success"] is True
+    assert _DUMMY_SECRET not in res["projected"]
+    assert _DUMMY_AWS not in res["projected"]
+    assert "FAKEKEYDATA" not in res["projected"]
+    assert res["redacted"] is True
+
+
+def test_bytes_value_is_redacted(tool):
+    res = _invoke(tool, result=json.dumps({"blob": "bytes-marker"}))
+    assert res["success"] is True
+    # bytes are not JSON-serializable; verify direct invoke path with a dict object
+    res2 = asyncio.run(tool.invoke({"result": {"blob": b"Bearer SUPERSECRETVALUE123"}}))
+    assert res2["success"] is True
+    assert json.loads(res2["projected"])["blob"] == "[REDACTED]"
+    assert res2["stats"]["redacted_values"] == 1
+
+
+def test_basic_and_uppercase_keys(tool):
+    res = _invoke(
+        tool,
+        result=json.dumps({"AUTHORIZATION": "Basic dXNlcjpwYXNzMTIzNDU2", "Set-Cookie": "sid=abc123456"}),
+    )
+    assert res["success"] is True
+    data = json.loads(res["projected"])
+    assert data["AUTHORIZATION"] == "[REDACTED]"
+    assert data["Set-Cookie"] == "[REDACTED]"
+    assert res["redacted"] is True
+
+
+def test_caps_arrays_objects_depth_chars_and_total(tool):
+    payload = {"items": list(range(100)), "meta": {f"k{i}": i for i in range(80)}, "text": "x" * 500}
+    res = _invoke(
+        tool,
+        result=json.dumps(payload),
+        max_array_items=5,
+        max_object_keys=6,
+        max_chars=20,
+        max_total_chars=200,
+    )
+    assert res["success"] is True
+    assert res["truncated"] is True
+    assert len(res["projected"]) <= 200
+    assert res["stats"]["total_chars_truncated"] == 1
+    assert res["stats"]["array_items_dropped"] == 96
+    assert res["stats"]["object_keys_dropped"] == 75
+    assert res["stats"]["chars_truncated"] == 480
+
+
+def test_reserved_marker_slots_keep_key_and_item_caps(tool):
+    payload = {"items": list(range(30)), "meta": {f"k{i}": i for i in range(30)}}
+    res = _invoke(tool, result=json.dumps(payload), max_array_items=5, max_object_keys=6)
+    assert res["success"] is True
+    data = json.loads(res["projected"])
+    assert len(data["items"]) == 5
+    assert len(data["meta"]) == 6
+    assert "__truncated__" in data["items"][-1]
+    assert "__truncated__" in data["meta"]
+
+
+def test_depth_cap(tool):
+    nested = "leaf"
+    for _ in range(10):
+        nested = {"n": nested}
+    res = _invoke(tool, result=json.dumps(nested), max_depth=3)
+    assert res["success"] is True
+    assert res["truncated"] is True
+    assert res["stats"]["depth_truncated"] >= 1
+
+
+def test_extra_sensitive_keys(tool):
+    res = _invoke(tool, result=json.dumps({"tenant_cred": "VALUE123456"}), sensitive_keys=["tenant_cred"])
+    assert res["success"] is True
+    assert json.loads(res["projected"])["tenant_cred"] == "[REDACTED]"
+
+
+def test_plain_text_credential_redaction(tool):
+    res = _invoke(tool, result="request sent with Authorization: Bearer SUPERSECRETVALUE123 done")
+    assert res["success"] is True
+    assert "SUPERSECRETVALUE123" not in res["projected"]
+    assert "Bearer [REDACTED]" in res["projected"]
+
+
+def test_stream_yields_one_result(tool):
+    async def _run():
+        return [x async for x in tool.stream({"result": '{"a": 1}'})]
+
+    out = asyncio.run(_run())
+    assert len(out) == 1
+    assert out[0]["success"] is True
+
+
+def test_rail_injects_and_removes_section(rail_module):
+    from openjiuwen.harness.rails.base import DeepAgentRail
+    from openjiuwen.harness.prompts import PromptSection
+
+    rail = rail_module.ToolResultBudgetRail()
+    assert isinstance(rail, DeepAgentRail)
+    sections = {}
+
+    class Builder:
+        def add_section(self, section):
+            assert isinstance(section, PromptSection)
+            sections[section.name] = section
+
+        def remove_section(self, name):
+            sections.pop(name, None)
+
+    agent = SimpleNamespace(system_prompt_builder=Builder())
+    rail.init(agent)
+    ctx = SimpleNamespace(agent=agent)
+    asyncio.run(rail.before_model_call(ctx))
+    assert "tool_result_budget_guide" in sections
+    asyncio.run(rail.before_model_call(ctx))
+    assert len(sections) == 1
+    rail.uninit(agent)
+    assert "tool_result_budget_guide" not in sections
+
+
+def test_camel_case_sensitive_keys_are_redacted(tool):
+    payload = json.dumps({
+        "apiKey": _DUMMY_SECRET,
+        "accessToken": _DUMMY_ACCESS_TOKEN,
+        "refreshToken": _DUMMY_ACCESS_TOKEN,
+        "clientSecret": _DUMMY_SECRET,
+        "privateKey": _DUMMY_SECRET,
+    })
+    res = _invoke(tool, result=payload)
+    assert res["success"] is True
+    assert res["redacted"] is True
+    assert _DUMMY_SECRET not in res["projected"]
+    assert _DUMMY_ACCESS_TOKEN not in res["projected"]
+    assert res["projected"].count("[REDACTED]") == 5
+
+
+def test_plain_english_is_not_over_redacted(tool):
+    text = (
+        "Basic configuration, Token budget, token counting, API key rotation are normal terms. "
+        "Please send Basic authentication. Token rate-limit applies."
+    )
+    res = _invoke(tool, result=text)
+    assert res["success"] is True
+    assert res["redacted"] is False
+    assert text in res["projected"]
+
+
+def test_deep_json_and_high_depth_degrade_without_crash(tool):
+    deep = "[" * 2000 + "]" * 2000
+    res = _invoke(tool, result=deep)
+    assert res["success"] is True
+    assert "projected" in res
+    assert _invoke(tool, result=deep, max_total_chars=200)["truncated"] is True
+    assert _invoke(tool, result="{}", max_depth=101)["success"] is False
+
+
+def test_rail_without_init_does_not_crash(rail_module):
+    rail = rail_module.ToolResultBudgetRail()
+    asyncio.run(rail.before_model_call(SimpleNamespace()))
+    rail.uninit(SimpleNamespace())
+
+
+def test_rail_hook_is_async_and_overridden(rail_module):
+    from openjiuwen.harness.rails.base import DeepAgentRail
+
+    rail = rail_module.ToolResultBudgetRail()
+    assert inspect.iscoroutinefunction(type(rail).before_model_call)
+    assert getattr(type(rail), "before_model_call", None) is not getattr(DeepAgentRail, "before_model_call", None)

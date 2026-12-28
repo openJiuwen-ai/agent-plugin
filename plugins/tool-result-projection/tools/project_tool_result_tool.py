@@ -1,0 +1,359 @@
+# Copyright (c) Huawei Technologies Co., Ltd. 2026. All rights reserved.
+
+"""Model-facing tool result projection: credential redaction and size budgeting.
+
+Pure stdlib; no file writes, no network access, no secrets. The tool takes
+caller-supplied data as inputs and returns a bounded projection, so it never
+reads the filesystem or intercepts tool returns transparently.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from typing import Any
+
+from openjiuwen.core.foundation.tool import Tool, ToolCard
+
+DEFAULT_MAX_ARRAY_ITEMS = 25
+DEFAULT_MAX_OBJECT_KEYS = 50
+DEFAULT_MAX_DEPTH = 32
+DEFAULT_MAX_CHARS = 8000
+DEFAULT_MAX_TOTAL_CHARS = 20000
+DEFAULT_SENSITIVE_KEYS = (
+    "authorization",
+    "proxy_authorization",
+    "api_key",
+    "x_api_key",
+    "access_token",
+    "refresh_token",
+    "id_token",
+    "token",
+    "secret",
+    "client_secret",
+    "password",
+    "passwd",
+    "cookie",
+    "set_cookie",
+    "private_key",
+)
+SAFE_TOKEN_KEY_PARTS = ("max_tokens", "token_count", "tokenizer", "token_budget", "tokens_used")
+# 仅匹配大小写敏感的固定凭据 scheme（避免 "Basic configuration" / "Token budget" 等普通英文误伤），
+# 且凭据体要求至少 8 位并含数字或特殊字符（真实 token 形态）。
+CREDENTIAL_VALUE_RE = re.compile(
+    r"\b(Bearer|Basic|Token|ApiKey)\s+[\"']?(?P<cred>[A-Za-z0-9._~+/=-]{8,})[\"']?"
+)
+CREDENTIAL_KV_RE = re.compile(
+    r"(?i)([?&\s])(api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|cookie|session)"
+    r"\s*[:=]\s*[\"']?([A-Za-z0-9._~+/=-]{8,})"
+)
+AWS_KEY_RE = re.compile(r"\bAKIA[0-9A-Z]{16}\b")
+PEM_KEY_RE = re.compile(
+    r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----",
+    re.IGNORECASE,
+)
+REDACTED = "[REDACTED]"
+
+
+def _normalize_key(key: str) -> str:
+    """Normalize key names for sensitive-key matching, including camelCase."""
+    split = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", key.strip())
+    return split.lower().replace("-", "_")
+
+
+def _is_sensitive_key(key: str, extra: set[str]) -> bool:
+    lowered = _normalize_key(key)
+    if lowered in extra:
+        return True
+    if any(safe in lowered for safe in SAFE_TOKEN_KEY_PARTS):
+        return False
+    return lowered in DEFAULT_SENSITIVE_KEYS or any(
+        lowered.endswith(suffix)
+        for suffix in ("_token", "_secret", "_password", "_api_key", "_authorization", "_cookie")
+    )
+
+
+def _redact_string(text: str, stats: dict[str, int], depth: int) -> str:
+    # 内嵌 JSON 字符串（如 HTTP body 字段）先做有界结构化投影，防止内层敏感键明文泄漏，
+    # 同时避免正则误吃 JSON 引号导致解析失败。
+    stripped = text.strip()
+    if depth < 6 and len(stripped) > 1 and stripped[0] in "{[" and stripped[-1] in "}]":
+        try:
+            inner = json.loads(stripped)
+        except (json.JSONDecodeError, RecursionError):
+            inner = None
+        if inner is not None:
+            return json.dumps(
+                _project(
+                    inner,
+                    depth=depth + 1,
+                    max_array_items=25,
+                    max_object_keys=50,
+                    max_depth=6,
+                    max_chars=8000,
+                    sensitive_keys=set(),
+                    stats=stats,
+                    nested=True,
+                ),
+                ensure_ascii=False,
+                default=str,
+            )
+
+    def _sub(match: re.Match[str]) -> str:
+        # 真实凭据通常含数字或专用符号；纯字母搭配（含句点/连字符结尾的普通英文，
+        # 如 "Basic authentication." / "Token rate-limit applies"）不得误伤。
+        cred = match.group("cred")
+        if any(ch.isalpha() or ch in "._~+/=-" for ch in cred) and not any(ch.isdigit() for ch in cred):
+            return match.group(0)
+        if not any(ch.isdigit() or ch in "._~+/=-" for ch in cred):
+            return match.group(0)
+        stats["redacted_values"] += 1
+        return f"{match.group(1)} {REDACTED}"
+
+    def _kv_sub(match: re.Match[str]) -> str:
+        stats["redacted_values"] += 1
+        return f"{match.group(1)}{match.group(2)}={REDACTED}"
+
+    def _count_sub(_match: re.Match[str]) -> str:
+        stats["redacted_values"] += 1
+        return REDACTED
+
+    out = PEM_KEY_RE.sub(_count_sub, text)
+    out = AWS_KEY_RE.sub(_count_sub, out)
+    out = CREDENTIAL_VALUE_RE.sub(_sub, out)
+    return CREDENTIAL_KV_RE.sub(_kv_sub, out)
+
+
+def _project(
+    value: Any,
+    *,
+    depth: int,
+    max_array_items: int,
+    max_object_keys: int,
+    max_depth: int,
+    max_chars: int,
+    sensitive_keys: set[str],
+    stats: dict[str, int],
+    nested: bool = False,
+) -> Any:
+    stats["visited_nodes"] += 1
+    if isinstance(value, dict):
+        if depth >= max_depth:
+            stats["depth_truncated"] += 1
+            return {"__truncated__": "max_depth", "keys": len(value)}
+        items = list(value.items())
+        limit = max(1, max_object_keys - 1) if len(items) > max_object_keys else max_object_keys
+        capped = items[:limit]
+        dropped = len(items) - len(capped)
+        if dropped:
+            stats["object_keys_dropped"] += dropped
+        out: dict[str, Any] = {}
+        for key, item in capped:
+            key_str = str(key)
+            if _is_sensitive_key(key_str, sensitive_keys):
+                if item not in (None, ""):
+                    stats["redacted_keys"] += 1
+                    out[key_str] = REDACTED
+                else:
+                    out[key_str] = item
+            else:
+                out[key_str] = _project(
+                    item,
+                    depth=depth + 1,
+                    max_array_items=max_array_items,
+                    max_object_keys=max_object_keys,
+                    max_depth=max_depth,
+                    max_chars=max_chars,
+                    sensitive_keys=sensitive_keys,
+                    stats=stats,
+                    nested=nested,
+                )
+        if dropped:
+            out["__truncated__"] = f"{dropped} object key(s) omitted"
+        return out
+    if isinstance(value, list):
+        if depth >= max_depth:
+            stats["depth_truncated"] += 1
+            return {"__truncated__": "max_depth", "items": len(value)}
+        limit = max(1, max_array_items - 1) if len(value) > max_array_items else max_array_items
+        capped = value[:limit]
+        dropped = len(value) - len(capped)
+        if dropped:
+            stats["array_items_dropped"] += dropped
+        out_list = [
+            _project(
+                item,
+                depth=depth + 1,
+                max_array_items=max_array_items,
+                max_object_keys=max_object_keys,
+                max_depth=max_depth,
+                max_chars=max_chars,
+                sensitive_keys=sensitive_keys,
+                stats=stats,
+                nested=nested,
+            )
+            for item in capped
+        ]
+        if dropped:
+            out_list.append({"__truncated__": f"{dropped} array item(s) omitted"})
+        return out_list
+    if isinstance(value, str):
+        redacted = _redact_string(value, stats, depth)
+        if len(redacted) > max_chars:
+            stats["chars_truncated"] += len(redacted) - max_chars
+            return redacted[:max_chars] + "...[TRUNCATED]"
+        return redacted
+    if isinstance(value, (bytes, bytearray)):
+        stats["redacted_values"] += 1
+        return REDACTED
+    return value
+
+
+class ProjectToolResultTool(Tool):
+    """对模型侧工具结果做凭据脱敏与有界裁剪。"""
+
+    def __init__(self) -> None:
+        super().__init__(
+            ToolCard(
+                id="project_tool_result",
+                name="project_tool_result",
+                description=(
+                    "工具结果投影工具：传入 result（可为 JSON 字符串或任意 JSON 值），"
+                    "递归裁剪数组条目数、对象键数、嵌套深度与字符串长度，并掩码 authorization / "
+                    "api_key / token / password / cookie 等敏感键与 Bearer/Token 凭据值，"
+                    "返回有界 projected 结果和 stats 统计。只读入参、不写文件、不联网。"
+                ),
+                input_params={
+                    "type": "object",
+                    "properties": {
+                        "result": {
+                            "type": "string",
+                            "description": "待投影的工具结果：JSON 字符串或原始文本",
+                        },
+                        "max_array_items": {
+                            "type": "integer",
+                            "description": "数组最多保留条目数（默认 25）",
+                        },
+                        "max_object_keys": {
+                            "type": "integer",
+                            "description": "对象最多保留键数（默认 50）",
+                        },
+                        "max_depth": {
+                            "type": "integer",
+                            "description": "最大嵌套深度（默认 32）",
+                        },
+                        "max_chars": {
+                            "type": "integer",
+                            "description": "单段字符串最大字符数（默认 8000）",
+                        },
+                        "max_total_chars": {
+                            "type": "integer",
+                            "description": "projected 总字符预算（默认 20000）",
+                        },
+                        "sensitive_keys": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                            "description": "额外敏感键名列表（默认内置常见凭据键）",
+                        },
+                    },
+                    "required": ["result"],
+                },
+            )
+        )
+
+    async def invoke(self, inputs: Any, **kwargs: Any) -> dict[str, Any]:
+        try:
+            return await self._run_projection(inputs)
+        except (RecursionError, ValueError, TypeError) as exc:
+            return {"success": False, "error": f"工具结果投影失败: {exc}"}
+
+    async def _run_projection(self, inputs: Any) -> dict[str, Any]:
+        raw = inputs.get("result") if isinstance(inputs, dict) else getattr(inputs, "result", None)
+        if raw is None:
+            return {"success": False, "error": "缺少必填参数 result"}
+
+        def _positive_int(name: str, default: int) -> int:
+            val = inputs.get(name) if isinstance(inputs, dict) else getattr(inputs, name, None)
+            if val is None:
+                return default
+            if isinstance(val, bool) or not isinstance(val, int) or val < 1:
+                return -1
+            return val
+
+        max_array_items = _positive_int("max_array_items", DEFAULT_MAX_ARRAY_ITEMS)
+        max_object_keys = _positive_int("max_object_keys", DEFAULT_MAX_OBJECT_KEYS)
+        max_depth = _positive_int("max_depth", DEFAULT_MAX_DEPTH)
+        max_chars = _positive_int("max_chars", DEFAULT_MAX_CHARS)
+        max_total_chars = _positive_int("max_total_chars", DEFAULT_MAX_TOTAL_CHARS)
+        for name, val in (
+            ("max_array_items", max_array_items),
+            ("max_object_keys", max_object_keys),
+            ("max_depth", max_depth),
+            ("max_chars", max_chars),
+            ("max_total_chars", max_total_chars),
+        ):
+            if val < 0:
+                return {"success": False, "error": f"{name} 必须是 >= 1 的整数"}
+            if name == "max_depth" and val > 100:
+                return {"success": False, "error": "max_depth 不能超过 100"}
+        extra_raw = inputs.get("sensitive_keys") if isinstance(inputs, dict) else getattr(inputs, "sensitive_keys", None)
+        if extra_raw is None:
+            extra: set[str] = set()
+        elif isinstance(extra_raw, list) and all(isinstance(x, str) for x in extra_raw):
+            extra = {_normalize_key(x) for x in extra_raw if x.strip()}
+        else:
+            return {"success": False, "error": "sensitive_keys 必须是字符串数组"}
+
+        parsed = raw
+        if isinstance(raw, str):
+            stripped = raw.strip()
+            if stripped.startswith(("{", "[")):
+                try:
+                    parsed = json.loads(stripped)
+                except (json.JSONDecodeError, RecursionError):
+                    parsed = raw
+        stats = {
+            "visited_nodes": 0,
+            "redacted_keys": 0,
+            "redacted_values": 0,
+            "array_items_dropped": 0,
+            "object_keys_dropped": 0,
+            "depth_truncated": 0,
+            "chars_truncated": 0,
+            "total_chars_truncated": 0,
+        }
+        projected = _project(
+            parsed,
+            depth=0,
+            max_array_items=max_array_items,
+            max_object_keys=max_object_keys,
+            max_depth=max_depth,
+            max_chars=max_chars,
+            sensitive_keys=extra,
+            stats=stats,
+        )
+        serialized = json.dumps(projected, ensure_ascii=False, default=str)
+        if len(serialized) > max_total_chars:
+            suffix = "...[TOTAL_TRUNCATED]"
+            serialized = serialized[: max(0, max_total_chars - len(suffix))] + suffix
+            stats["total_chars_truncated"] = 1
+        truncated = any(
+            stats[k] > 0
+            for k in (
+                "array_items_dropped",
+                "object_keys_dropped",
+                "depth_truncated",
+                "chars_truncated",
+                "total_chars_truncated",
+            )
+        )
+        return {
+            "success": True,
+            "projected": serialized,
+            "truncated": truncated,
+            "redacted": bool(stats["redacted_keys"] or stats["redacted_values"]),
+            "stats": stats,
+        }
+
+    async def stream(self, inputs: Any, **kwargs: Any):
+        yield await self.invoke(inputs, **kwargs)

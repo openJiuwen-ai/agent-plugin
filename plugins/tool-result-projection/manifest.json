@@ -1,0 +1,84 @@
+{
+  "version": "1.0.0",
+  "package_type": "plugin",
+  "id": "tool-result-projection",
+  "name": "工具结果投影",
+  "description": "对智能体即将复述的模型侧工具结果做敏感凭据脱敏与体积预算裁剪，输出有界预览与统计，避免长结果撑爆上下文或泄露 Bearer Token。",
+  "display_name": {
+    "en": "Tool Result Projection",
+    "zh": "工具结果投影"
+  },
+  "display_description": {
+    "en": "Redact credentials and bound bulky tool results with a structured preview and stats before they reach the model context.",
+    "zh": "在工具结果进入模型上下文前脱敏凭据并裁剪体积，返回有界预览与统计，降低上下文膨胀与泄露风险。"
+  },
+  "category": "Engineering",
+  "source": "local",
+  "avatar": "",
+  "default_init_input": {
+    "en": "Project this tool result: redact any credentials and cap arrays, objects, depth and characters before I paste it into the conversation.",
+    "zh": "把这份工具结果投影一下：脱敏凭据，并按条目数、键数、深度和字符数裁剪后再给我。"
+  },
+  "tags": [
+    {
+      "en": "Context Budget",
+      "zh": "上下文预算"
+    },
+    {
+      "en": "Redaction",
+      "zh": "脱敏"
+    },
+    {
+      "en": "Tool Output",
+      "zh": "工具输出"
+    }
+  ],
+  "quick_inputs": [
+    {
+      "en": "Project this tool result: redact any credentials and cap arrays, objects, depth and characters before I paste it into the conversation.",
+      "zh": "把这份工具结果投影一下：脱敏凭据，并按条目数、键数、深度和字符数裁剪后再给我。"
+    },
+    {
+      "en": "Check whether this JSON tool output contains authorization headers, Bearer tokens or nested API keys.",
+      "zh": "检查这份 JSON 工具输出里有没有 authorization 头、Bearer Token 或嵌套的 API Key。"
+    },
+    {
+      "en": "Explain how to keep a large tool result within a 4000-character budget without losing its key fields.",
+      "zh": "说明怎样把一份很大的工具结果压到 4000 字以内，同时不丢关键字段。"
+    }
+  ],
+  "skills": [
+    {
+      "dir": "./skills/tool-result-budget",
+      "mode": "all"
+    }
+  ],
+  "tools": [
+    {
+      "file": "tools/project_tool_result_tool.py",
+      "class": "ProjectToolResultTool",
+      "display_name": {
+        "en": "Project Tool Result Tool",
+        "zh": "工具结果投影工具"
+      },
+      "display_description": {
+        "en": "Recursively caps arrays, object keys, nesting depth and text length, masks credential values and returns a bounded projection with stats.",
+        "zh": "递归裁剪数组、对象键数、嵌套深度与文本长度，掩码凭据字段与 Bearer/Token 值，返回有界投影和统计信息。"
+      }
+    }
+  ],
+  "rails": [
+    {
+      "file": "rails/tool_result_budget_rail.py",
+      "class": "ToolResultBudgetRail",
+      "display_name": {
+        "en": "Tool Result Budget Rail",
+        "zh": "工具结果预算 Rail"
+      },
+      "display_description": {
+        "en": "Injects a PromptSection before model calls reminding the agent to project bulky or credential-bearing tool output, and cleans it up in uninit.",
+        "zh": "在模型调用前注入提示词段，提醒先投影大体积或含凭据的工具输出，并在 uninit 中清理。"
+      }
+    }
+  ]
+}
