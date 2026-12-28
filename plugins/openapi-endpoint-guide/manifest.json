@@ -1,0 +1,70 @@
+{
+  "version": "1.0.0",
+  "package_type": "plugin",
+  "id": "openapi-endpoint-guide",
+  "name": "OpenAPI 接口速查",
+  "description": "把本地 OpenAPI 3 / Swagger 2 JSON 规范整理为端点清单与可直接改用的 curl 示例，纯本地确定性生成。",
+  "display_name": {
+    "en": "OpenAPI Endpoint Guide",
+    "zh": "OpenAPI 接口速查"
+  },
+  "display_description": {
+    "en": "Turn a local OpenAPI 3 or Swagger 2 JSON spec into an endpoint reference table and ready-to-edit curl examples, fully offline.",
+    "zh": "把本地 OpenAPI / Swagger JSON 整理为端点清单与 curl 示例。"
+  },
+  "category": "Engineering",
+  "source": "local",
+  "avatar": "",
+  "default_init_input": {
+    "en": "Generate an endpoint table and curl examples from this OpenAPI JSON spec: [paste spec]",
+    "zh": "把这份 OpenAPI JSON 规范整理成端点清单和 curl 示例：[粘贴规范]"
+  },
+  "tags": [
+    {
+      "en": "OpenAPI",
+      "zh": "OpenAPI"
+    },
+    {
+      "en": "API Reference",
+      "zh": "接口文档"
+    },
+    {
+      "en": "curl",
+      "zh": "curl"
+    }
+  ],
+  "quick_inputs": [
+    {
+      "en": "Generate an endpoint table and curl examples from this OpenAPI JSON spec: [paste spec]",
+      "zh": "把这份 OpenAPI JSON 规范整理成端点清单和 curl 示例：[粘贴规范]"
+    },
+    {
+      "en": "List all GET endpoints and their response codes from this Swagger 2 JSON: [paste spec]",
+      "zh": "列出这份 Swagger 2 JSON 里所有 GET 接口和响应状态码：[粘贴规范]"
+    },
+    {
+      "en": "Generate curl examples against https://api.example.com for this OpenAPI spec: [paste spec]",
+      "zh": "按 https://api.example.com 为这份 OpenAPI 规范生成 curl 示例：[粘贴规范]"
+    }
+  ],
+  "skills": [
+    {
+      "dir": "./skills/openapi-endpoint-guide",
+      "mode": "all"
+    }
+  ],
+  "tools": [
+    {
+      "file": "tools/openapi_endpoint_guide_tool.py",
+      "class": "OpenApiEndpointGuideTool",
+      "display_name": {
+        "en": "OpenAPI Endpoint Guide",
+        "zh": "OpenAPI 端点速查工具"
+      },
+      "display_description": {
+        "en": "Parses an OpenAPI 3 or Swagger 2 JSON string and returns a Markdown endpoint table plus shell-safe curl examples with source response codes.",
+        "zh": "解析 OpenAPI 3 / Swagger 2 JSON 字符串，输出端点清单与 shell 安全的 curl 示例及原文响应码。"
+      }
+    }
+  ]
+}
