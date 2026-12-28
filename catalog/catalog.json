@@ -111,6 +111,43 @@
       "path": "plugins/image-ocr"
     },
     {
+      "id": "tool-schema-probe",
+      "version": "1.0.0",
+      "display_name": {
+        "en": "Tool Schema Probe",
+        "zh": "工具 Schema 体检"
+      },
+      "display_description": {
+        "en": "Probe tool JSON Schema and sample payloads for union collapse, typed additionalProperties key drops, enum bypass and invalid schemas.",
+        "zh": "离线体检工具 JSON Schema 与样例入参，找出 union 误判、额外键丢弃和 enum 绕过。"
+      },
+      "category": "Engineering",
+      "tags": [
+        {
+          "en": "JSON Schema",
+          "zh": "JSON Schema"
+        },
+        {
+          "en": "Tool Contract",
+          "zh": "工具契约"
+        },
+        {
+          "en": "Diagnostics",
+          "zh": "诊断"
+        }
+      ],
+      "capabilities": {
+        "skills": [
+          "tool-schema-contract"
+        ],
+        "tools": [
+          "ProbeToolSchemaTool"
+        ],
+        "rails": []
+      },
+      "path": "plugins/tool-schema-probe"
+    },
+    {
       "id": "web-to-markdown",
       "version": "1.0.0",
       "display_name": {

@@ -1,0 +1,70 @@
+{
+  "version": "1.0.0",
+  "package_type": "plugin",
+  "id": "tool-schema-probe",
+  "name": "工具 Schema 体检",
+  "description": "离线校验工具 JSON Schema 与样例入参，找出 union 类型折叠、additionalProperties 丢字段、enum 绕过与非法 Schema 等真实缺陷。",
+  "display_name": {
+    "en": "Tool Schema Probe",
+    "zh": "工具 Schema 体检"
+  },
+  "display_description": {
+    "en": "Probe tool JSON Schema and sample payloads for union collapse, typed additionalProperties key drops, enum bypass and invalid schemas.",
+    "zh": "离线体检工具 JSON Schema 与样例入参，找出 union 误判、额外键丢弃和 enum 绕过。"
+  },
+  "category": "Engineering",
+  "source": "local",
+  "avatar": "",
+  "default_init_input": {
+    "en": "Probe this tool JSON Schema with sample inputs: find union collapses, additionalProperties key drops and enum bypasses.",
+    "zh": "用样例入参帮我体检这份工具 JSON Schema：找出 union 误判、additionalProperties 丢字段和 enum 绕过。"
+  },
+  "tags": [
+    {
+      "en": "JSON Schema",
+      "zh": "JSON Schema"
+    },
+    {
+      "en": "Tool Contract",
+      "zh": "工具契约"
+    },
+    {
+      "en": "Diagnostics",
+      "zh": "诊断"
+    }
+  ],
+  "quick_inputs": [
+    {
+      "en": "Probe this tool JSON Schema with sample inputs: find union collapses, additionalProperties key drops and enum bypasses.",
+      "zh": "用样例入参帮我体检这份工具 JSON Schema：找出 union 误判、additionalProperties 丢字段和 enum 绕过。"
+    },
+    {
+      "en": "Why did my int | str | None annotated tool parameter fail validation?",
+      "zh": "为什么我标注了 int | str | None 的工具参数校验失败？"
+    },
+    {
+      "en": "Check whether additionalProperties with a fixed type silently drops numeric fields.",
+      "zh": "检查 additionalProperties 声明为固定类型时会不会静默删掉数值字段。"
+    }
+  ],
+  "skills": [
+    {
+      "dir": "./skills/tool-schema-contract",
+      "mode": "all"
+    }
+  ],
+  "tools": [
+    {
+      "file": "tools/probe_tool_schema_tool.py",
+      "class": "ProbeToolSchemaTool",
+      "display_name": {
+        "en": "Probe Tool Schema Tool",
+        "zh": "工具 Schema 体检工具"
+      },
+      "display_description": {
+        "en": "Validates a JSON Schema plus sample payloads and reports union, additionalProperties, enum and schema root defects.",
+        "zh": "校验 JSON Schema 与样例入参，报告 union、additionalProperties、enum 与 Schema 根缺陷。"
+      }
+    }
+  ]
+}
