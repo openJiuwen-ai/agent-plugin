@@ -111,6 +111,43 @@
       "path": "plugins/image-ocr"
     },
     {
+      "id": "local-doc-search",
+      "version": "1.0.0",
+      "display_name": {
+        "en": "Local Doc Search",
+        "zh": "离线本地文档检索"
+      },
+      "display_description": {
+        "en": "Offline BM25 search over a user-specified local folder, returning ranked snippets with line numbers. No network, no writes, no third-party dependencies.",
+        "zh": "在用户指定的本地目录内做纯离线 BM25 检索，按相关性返回带行号的片段；不联网、不写文件、零依赖。"
+      },
+      "category": "Engineering",
+      "tags": [
+        {
+          "en": "Offline Search",
+          "zh": "离线检索"
+        },
+        {
+          "en": "Knowledge Base",
+          "zh": "知识库"
+        },
+        {
+          "en": "Local Files",
+          "zh": "本地文件"
+        }
+      ],
+      "capabilities": {
+        "skills": [
+          "local-doc-search"
+        ],
+        "tools": [
+          "SearchLocalDocsTool"
+        ],
+        "rails": []
+      },
+      "path": "plugins/local-doc-search"
+    },
+    {
       "id": "web-to-markdown",
       "version": "1.0.0",
       "display_name": {

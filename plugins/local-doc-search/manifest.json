@@ -1,0 +1,70 @@
+{
+  "version": "1.0.0",
+  "package_type": "plugin",
+  "id": "local-doc-search",
+  "name": "离线本地文档检索",
+  "description": "在用户指定的本地目录内做纯离线 BM25 检索，返回带行号与上下文片段的相关文档，不联网、不写文件。",
+  "display_name": {
+    "en": "Local Doc Search",
+    "zh": "离线本地文档检索"
+  },
+  "display_description": {
+    "en": "Offline BM25 search over a user-specified local folder, returning ranked snippets with line numbers. No network, no writes, no third-party dependencies.",
+    "zh": "在用户指定的本地目录内做纯离线 BM25 检索，按相关性返回带行号的片段；不联网、不写文件、零依赖。"
+  },
+  "category": "Engineering",
+  "source": "local",
+  "avatar": "",
+  "default_init_input": {
+    "zh": "在我的笔记目录 C:\\Notes 中检索「插件热加载」相关的文档片段",
+    "en": "Search for 'plugin hot load' in my notes folder C:\\Notes and show the matching snippets"
+  },
+  "tags": [
+    {
+      "en": "Offline Search",
+      "zh": "离线检索"
+    },
+    {
+      "en": "Knowledge Base",
+      "zh": "知识库"
+    },
+    {
+      "en": "Local Files",
+      "zh": "本地文件"
+    }
+  ],
+  "quick_inputs": [
+    {
+      "en": "Search for 'plugin hot load' in my notes folder C:\\Notes and show the matching snippets",
+      "zh": "在我的笔记目录 C:\\Notes 中检索「插件热加载」相关的文档片段"
+    },
+    {
+      "en": "Find where 'request_timeout' is configured in my project folder C:\\Projects, showing file paths and line numbers",
+      "zh": "在我的项目目录 C:\\Projects 里找出 request_timeout 的配置位置，给出文件路径和行号"
+    },
+    {
+      "en": "Search my notes folder for '部署步骤' and list the top 5 matching files",
+      "zh": "在我的笔记目录里搜「部署步骤」，列出最相关的 5 个文件"
+    }
+  ],
+  "skills": [
+    {
+      "dir": "./skills/local-doc-search",
+      "mode": "all"
+    }
+  ],
+  "tools": [
+    {
+      "file": "tools/search_local_docs_tool.py",
+      "class": "SearchLocalDocsTool",
+      "display_name": {
+        "en": "Local BM25 Document Search",
+        "zh": "本地 BM25 文档检索工具"
+      },
+      "display_description": {
+        "en": "Recursively scans an absolute local folder and ranks matching text/code files by BM25 with line-numbered snippets.",
+        "zh": "递归扫描指定的绝对本地目录，按 BM25 相关性排序并返回带行号的命中片段，自动跳过二进制与超长文件。"
+      }
+    }
+  ]
+}
