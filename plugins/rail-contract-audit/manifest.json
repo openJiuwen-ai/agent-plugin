@@ -1,0 +1,70 @@
+{
+  "version": "1.0.0",
+  "package_type": "plugin",
+  "id": "rail-contract-audit",
+  "name": "Rail 契约审计",
+  "description": "离线审计 Rail 源码与事件日志，找出零钩子、提示词段泄漏、路径越界、静默吞异常与跨会话状态污染。",
+  "display_name": {
+    "en": "Rail Contract Audit",
+    "zh": "Rail 契约审计"
+  },
+  "display_description": {
+    "en": "Audit Rail source and event logs for missing hooks, prompt-section leaks, path violations and swallowed exceptions.",
+    "zh": "离线审计 Rail 源码与事件日志，找出零钩子、提示词段泄漏、路径越界与静默吞异常。"
+  },
+  "category": "Engineering",
+  "source": "local",
+  "avatar": "",
+  "default_init_input": {
+    "en": "Audit this Rail source against the official plugin-spec: hooks, PromptSection cleanup, path policy and swallowed exceptions.",
+    "zh": "按官方 plugin-spec 审计这份 Rail 源码：钩子、提示词段清理、路径策略与静默吞异常。"
+  },
+  "tags": [
+    {
+      "en": "Rail",
+      "zh": "Rail 生命周期"
+    },
+    {
+      "en": "PromptSection",
+      "zh": "提示词段"
+    },
+    {
+      "en": "Static Audit",
+      "zh": "静态审计"
+    }
+  ],
+  "quick_inputs": [
+    {
+      "en": "Audit this Rail source against the official plugin-spec: hooks, PromptSection cleanup, path policy and swallowed exceptions.",
+      "zh": "按官方 plugin-spec 审计这份 Rail 源码：钩子、提示词段清理、路径策略与静默吞异常。"
+    },
+    {
+      "en": "Find PromptSection names added in before_model_call but not removed in uninit.",
+      "zh": "找出 before_model_call 注入但 uninit 未清理的 PromptSection 名称。"
+    },
+    {
+      "en": "Check my rail event log for silent callback exceptions and missing AFTER_INVOKE events.",
+      "zh": "检查 Rail 事件日志里有没有静默回调异常和缺失的 AFTER_INVOKE 事件。"
+    }
+  ],
+  "skills": [
+    {
+      "dir": "./skills/rail-lifecycle",
+      "mode": "all"
+    }
+  ],
+  "tools": [
+    {
+      "file": "tools/audit_rail_source_tool.py",
+      "class": "AuditRailSourceTool",
+      "display_name": {
+        "en": "Audit Rail Source Tool",
+        "zh": "Rail 源码审计工具"
+      },
+      "display_description": {
+        "en": "AST-based Rail compliance check covering hooks, PromptSection symmetry, isolation, path policy and swallowed exceptions.",
+        "zh": "基于 AST 检查 Rail 钩子、PromptSection 对称性、隔离性、路径策略与静默吞异常。"
+      }
+    }
+  ]
+}

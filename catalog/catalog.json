@@ -111,6 +111,43 @@
       "path": "plugins/image-ocr"
     },
     {
+      "id": "rail-contract-audit",
+      "version": "1.0.0",
+      "display_name": {
+        "en": "Rail Contract Audit",
+        "zh": "Rail 契约审计"
+      },
+      "display_description": {
+        "en": "Audit Rail source and event logs for missing hooks, prompt-section leaks, path violations and swallowed exceptions.",
+        "zh": "离线审计 Rail 源码与事件日志，找出零钩子、提示词段泄漏、路径越界与静默吞异常。"
+      },
+      "category": "Engineering",
+      "tags": [
+        {
+          "en": "Rail",
+          "zh": "Rail 生命周期"
+        },
+        {
+          "en": "PromptSection",
+          "zh": "提示词段"
+        },
+        {
+          "en": "Static Audit",
+          "zh": "静态审计"
+        }
+      ],
+      "capabilities": {
+        "skills": [
+          "rail-lifecycle"
+        ],
+        "tools": [
+          "AuditRailSourceTool"
+        ],
+        "rails": []
+      },
+      "path": "plugins/rail-contract-audit"
+    },
+    {
       "id": "web-to-markdown",
       "version": "1.0.0",
       "display_name": {
