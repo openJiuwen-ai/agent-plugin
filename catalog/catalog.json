@@ -111,6 +111,43 @@
       "path": "plugins/image-ocr"
     },
     {
+      "id": "meeting-notes-digest",
+      "version": "1.0.0",
+      "display_name": {
+        "en": "Meeting Notes Digest",
+        "zh": "会议记录整理"
+      },
+      "display_description": {
+        "en": "Turn raw meeting notes or chat logs into a structured Markdown digest with decisions, action items and topics; deterministic, offline and dependency-free.",
+        "zh": "把会议记录整理为结构化 Markdown 纪要，提取议题、决议与待办并保留行号。"
+      },
+      "category": "Engineering",
+      "tags": [
+        {
+          "en": "Meeting Notes",
+          "zh": "会议纪要"
+        },
+        {
+          "en": "Action Items",
+          "zh": "待办提取"
+        },
+        {
+          "en": "Markdown",
+          "zh": "Markdown"
+        }
+      ],
+      "capabilities": {
+        "skills": [
+          "meeting-notes-digest"
+        ],
+        "tools": [
+          "DigestMeetingNotesTool"
+        ],
+        "rails": []
+      },
+      "path": "plugins/meeting-notes-digest"
+    },
+    {
       "id": "web-to-markdown",
       "version": "1.0.0",
       "display_name": {
