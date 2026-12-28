@@ -1,0 +1,70 @@
+{
+  "version": "1.0.0",
+  "package_type": "plugin",
+  "id": "plugin-dependency-graph",
+  "name": "插件依赖图体检",
+  "description": "离线解析插件依赖图，找出循环依赖、自依赖、缺失依赖、能力名冲突并给出拓扑安装顺序。",
+  "display_name": {
+    "en": "Plugin Dependency Graph",
+    "zh": "插件依赖图体检"
+  },
+  "display_description": {
+    "en": "Offline dependency graph check for cycles, missing references, capability name conflicts and topological install order.",
+    "zh": "离线体检插件依赖图，找出循环依赖、缺失依赖、能力名冲突并给出拓扑安装顺序。"
+  },
+  "category": "Engineering",
+  "source": "local",
+  "avatar": "",
+  "default_init_input": {
+    "en": "Analyze this plugin dependency map: find cycles, missing dependencies, capability name conflicts and a safe install order.",
+    "zh": "帮我分析这份插件依赖图：找出循环依赖、缺失依赖、能力名冲突和安全的安装顺序。"
+  },
+  "tags": [
+    {
+      "en": "Dependency Graph",
+      "zh": "依赖图"
+    },
+    {
+      "en": "Cycle Detection",
+      "zh": "循环检测"
+    },
+    {
+      "en": "Conflict Check",
+      "zh": "冲突检测"
+    }
+  ],
+  "quick_inputs": [
+    {
+      "en": "Analyze this plugin dependency map: find cycles, missing dependencies, capability name conflicts and a safe install order.",
+      "zh": "帮我分析这份插件依赖图：找出循环依赖、缺失依赖、能力名冲突和安全的安装顺序。"
+    },
+    {
+      "en": "Find every cycle in my system plugin dependency graph before installing.",
+      "zh": "安装前找出系统插件依赖图里的所有循环依赖。"
+    },
+    {
+      "en": "Which plugins provide the same skill or tool name and may conflict?",
+      "zh": "哪些插件提供了同名的 skill 或 tool，可能产生冲突？"
+    }
+  ],
+  "skills": [
+    {
+      "dir": "./skills/dependency-graph-check",
+      "mode": "all"
+    }
+  ],
+  "tools": [
+    {
+      "file": "tools/check_dependency_graph_tool.py",
+      "class": "CheckDependencyGraphTool",
+      "display_name": {
+        "en": "Check Dependency Graph Tool",
+        "zh": "插件依赖图体检工具"
+      },
+      "display_description": {
+        "en": "Detects cycles, self-dependencies, missing references and capability name collisions, returning a topological install order.",
+        "zh": "检测循环依赖、自依赖、缺失引用与能力名冲突，返回拓扑安装顺序。"
+      }
+    }
+  ]
+}
