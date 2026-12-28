@@ -1,0 +1,70 @@
+{
+  "version": "1.0.0",
+  "package_type": "plugin",
+  "id": "publish-pack-preflight",
+  "name": "发布包预检",
+  "description": "在 Hub 发布前用调用方提供的文件清单预演 ZIP 体积、单文件压缩比、路径安全与密钥类文件排除，避免打包成功却被市场拒收。",
+  "display_name": {
+    "en": "Publish Pack Preflight",
+    "zh": "发布包预检"
+  },
+  "display_description": {
+    "en": "Preflight ZIP size, compression ratio, path safety and secret-file exclusion from a caller-supplied file manifest before Hub publishing.",
+    "zh": "发布前按文件清单预演 ZIP 体积、单文件压缩比、路径穿越与密钥类文件排除，避免被市场拒收。"
+  },
+  "category": "Engineering",
+  "source": "local",
+  "avatar": "",
+  "default_init_input": {
+    "en": "Preflight this file manifest before publishing: check ZIP budget, compression ratio, path safety and excluded artifacts.",
+    "zh": "发布前帮我预检这份文件清单：看 ZIP 体积、压缩比、路径安全和需要排除的生成产物。"
+  },
+  "tags": [
+    {
+      "en": "Publishing",
+      "zh": "发布打包"
+    },
+    {
+      "en": "ZIP Budget",
+      "zh": "ZIP 预算"
+    },
+    {
+      "en": "Security",
+      "zh": "安全排除"
+    }
+  ],
+  "quick_inputs": [
+    {
+      "en": "Preflight this file manifest before publishing: check ZIP budget, compression ratio, path safety and excluded artifacts.",
+      "zh": "发布前帮我预检这份文件清单：看 ZIP 体积、压缩比、路径安全和需要排除的生成产物。"
+    },
+    {
+      "en": "Why was my package rejected for a single-file compression ratio over 50:1?",
+      "zh": "为什么我的包因为单文件压缩比超过 50:1 被市场拒收？"
+    },
+    {
+      "en": "Find .env, .pyc, __pycache__ and test leftovers in my package file list.",
+      "zh": "找出文件清单里的 .env、.pyc、__pycache__ 和测试残留。"
+    }
+  ],
+  "skills": [
+    {
+      "dir": "./skills/publish-pack-check",
+      "mode": "all"
+    }
+  ],
+  "tools": [
+    {
+      "file": "tools/check_publish_pack_tool.py",
+      "class": "CheckPublishPackTool",
+      "display_name": {
+        "en": "Check Publish Pack Tool",
+        "zh": "发布包预检工具"
+      },
+      "display_description": {
+        "en": "Computes projected ZIP size and per-file compression ratios from a caller-supplied manifest and reports path, exclusion and secret-file defects.",
+        "zh": "根据调用方提供的文件清单计算预计 ZIP 体积与单文件压缩比，报告路径、排除项与密钥类文件缺陷。"
+      }
+    }
+  ]
+}

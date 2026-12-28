@@ -111,6 +111,43 @@
       "path": "plugins/image-ocr"
     },
     {
+      "id": "publish-pack-preflight",
+      "version": "1.0.0",
+      "display_name": {
+        "en": "Publish Pack Preflight",
+        "zh": "发布包预检"
+      },
+      "display_description": {
+        "en": "Preflight ZIP size, compression ratio, path safety and secret-file exclusion from a caller-supplied file manifest before Hub publishing.",
+        "zh": "发布前按文件清单预演 ZIP 体积、单文件压缩比、路径穿越与密钥类文件排除，避免被市场拒收。"
+      },
+      "category": "Engineering",
+      "tags": [
+        {
+          "en": "Publishing",
+          "zh": "发布打包"
+        },
+        {
+          "en": "ZIP Budget",
+          "zh": "ZIP 预算"
+        },
+        {
+          "en": "Security",
+          "zh": "安全排除"
+        }
+      ],
+      "capabilities": {
+        "skills": [
+          "publish-pack-check"
+        ],
+        "tools": [
+          "CheckPublishPackTool"
+        ],
+        "rails": []
+      },
+      "path": "plugins/publish-pack-preflight"
+    },
+    {
       "id": "web-to-markdown",
       "version": "1.0.0",
       "display_name": {
