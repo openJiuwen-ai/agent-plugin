@@ -1,0 +1,70 @@
+{
+  "version": "1.0.0",
+  "package_type": "plugin",
+  "id": "mcp-server-config-lint",
+  "name": "MCP 服务配置预检",
+  "description": "离线预检 MCP 服务配置，找出 servers 为 null、重复服务名、非法传输类型、缺失启动命令/URL 与明文凭据。",
+  "display_name": {
+    "en": "MCP Server Config Lint",
+    "zh": "MCP 服务配置预检"
+  },
+  "display_description": {
+    "en": "Offline MCP config preflight for null servers, duplicate names, invalid transports, missing command/URL and plaintext credentials.",
+    "zh": "离线预检 MCP 服务配置，找出 servers 为 null、重复服务名、非法传输类型、缺失命令/URL 与明文凭据。"
+  },
+  "category": "Engineering",
+  "source": "local",
+  "avatar": "",
+  "default_init_input": {
+    "en": "Preflight this MCP server config for null servers, duplicate IDs, invalid transports and plaintext credentials.",
+    "zh": "帮我预检这份 MCP 服务配置，找出 servers 为 null、重复 ID、非法传输类型与明文凭据。"
+  },
+  "tags": [
+    {
+      "en": "MCP Config",
+      "zh": "MCP 配置"
+    },
+    {
+      "en": "Preflight",
+      "zh": "发布预检"
+    },
+    {
+      "en": "YAML Safety",
+      "zh": "YAML 安全"
+    }
+  ],
+  "quick_inputs": [
+    {
+      "en": "Preflight this MCP server config for null servers, duplicate IDs, invalid transports and plaintext credentials.",
+      "zh": "帮我预检这份 MCP 服务配置，找出 servers 为 null、重复 ID、非法传输类型与明文凭据。"
+    },
+    {
+      "en": "Check whether 'mcp:\\n  servers:' (empty YAML value) will break get_mcp_servers().",
+      "zh": "检查 mcp.servers 留空（YAML null）会不会导致 get_mcp_servers() 崩溃。"
+    },
+    {
+      "en": "Validate transport types, command/url fields and allowed_tools lists in my MCP configuration.",
+      "zh": "校验 MCP 配置里的传输类型、command/url 字段与 allowed_tools 列表。"
+    }
+  ],
+  "skills": [
+    {
+      "dir": "./skills/mcp-config-doctor",
+      "mode": "all"
+    }
+  ],
+  "tools": [
+    {
+      "file": "tools/lint_mcp_server_config_tool.py",
+      "class": "LintMcpServerConfigTool",
+      "display_name": {
+        "en": "Lint MCP Server Config Tool",
+        "zh": "MCP 服务配置预检工具"
+      },
+      "display_description": {
+        "en": "Strict offline preflight for MCP server configuration dictionaries and YAML text.",
+        "zh": "对 MCP 服务配置字典与 YAML 文本做严格离线预检。"
+      }
+    }
+  ]
+}

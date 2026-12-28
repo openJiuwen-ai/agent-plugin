@@ -1,0 +1,199 @@
+# Copyright (c) Huawei Technologies Co., Ltd. 2026. All rights reserved.
+
+"""mcp-server-config-lint 行为测试。"""
+
+from __future__ import annotations
+
+import asyncio
+import importlib.util
+import json
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("openjiuwen")
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+TOOL_PATH = REPO_ROOT / "plugins" / "mcp-server-config-lint" / "tools" / "lint_mcp_server_config_tool.py"
+
+
+def _load():
+    spec = importlib.util.spec_from_file_location("lint_mcp_server_config_tool_under_test", TOOL_PATH)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture(scope="module")
+def tool():
+    return _load().LintMcpServerConfigTool()
+
+
+def _invoke(tool, **kwargs):
+    return asyncio.run(tool.invoke(kwargs))
+
+
+def _checks(result):
+    return {item["check"] for item in result["errors"]}
+
+
+def test_is_real_tool(tool):
+    from openjiuwen.core.foundation.tool import Tool
+
+    assert isinstance(tool, Tool)
+    assert tool.card.id == "lint_mcp_server_config"
+
+
+def test_missing_config(tool):
+    assert _invoke(tool)["success"] is False
+    assert _invoke(tool, config="")["success"] is False
+
+
+def test_clean_json_and_yaml_pass(tool):
+    cfg = {"mcp": {"servers": [{"name": "local", "transport": "stdio", "command": "python", "args": ["server.py"]},
+                               {"name": "remote", "transport": "streamable-http", "url": "https://example.com/mcp", "allowed_tools": ["get_info"]}]}}
+    res = _invoke(tool, config=json.dumps(cfg))
+    assert res["success"] is True, res
+    assert res["server_count"] == 2
+    yaml_text = "mcp:\n  servers:\n    - name: local\n      transport: stdio\n      command: python\n"
+    res2 = _invoke(tool, config=yaml_text)
+    assert res2["success"] is True, res2
+    assert res2["server_count"] == 1
+
+
+def test_detects_null_servers_in_yaml(tool):
+    res = _invoke(tool, config="mcp:\n  servers:\n")
+    assert res["success"] is False
+    assert "mcp.servers_null" in _checks(res)
+
+
+def test_detects_duplicate_names_and_invalid_transport(tool):
+    cfg = {"mcp": {"servers": [
+        {"name": "dup", "transport": "stdio", "command": "python"},
+        {"name": "dup", "transport": "bogus", "command": "python"},
+    ]}}
+    res = _invoke(tool, config=cfg)
+    assert res["success"] is False
+    assert {"mcp.duplicate_name", "mcp.invalid_transport"} <= _checks(res)
+
+
+def test_detects_missing_command_and_url(tool):
+    cfg = {"mcp": {"servers": [
+        {"name": "s1", "transport": "stdio"},
+        {"name": "s2", "transport": "sse"},
+    ]}}
+    res = _invoke(tool, config=cfg)
+    assert res["success"] is False
+    assert {"mcp.missing_command", "mcp.missing_url"} <= _checks(res)
+
+
+def test_detects_invalid_allowed_tools_and_env(tool):
+    cfg = {"mcp": {"servers": [{"name": "s1", "transport": "stdio", "command": "py", "allowed_tools": "get_info", "env": ["bad"]}]}}
+    res = _invoke(tool, config=cfg)
+    assert res["success"] is False
+    assert {"mcp.invalid_allowed_tools", "mcp.invalid_env"} <= _checks(res)
+
+
+def test_detects_plaintext_secret_but_allows_env_ref(tool):
+    dummy = "abcDEF" + "1234567890"
+    cfg = {"mcp": {"servers": [{"name": "s1", "transport": "stdio", "command": "py", "env": {"API_KEY": dummy}}]}}
+    assert "mcp.plaintext_secret" in _checks(_invoke(tool, config=cfg))
+    cfg["mcp"]["servers"][0]["env"]["API_KEY"] = "${API_KEY}"
+    assert _invoke(tool, config=cfg)["success"] is True
+
+
+def test_bounds_and_map_form(tool):
+    assert _invoke(tool, config="x" * 100_001)["success"] is False
+    map_form = {"mcp": {"servers": {"named": {"transport": "stdio", "command": "python"}}}}
+    assert _invoke(tool, config=map_form)["success"] is True
+    assert _invoke(tool, config={"mcp": {"servers": 123}})["success"] is False
+
+
+def test_env_ref_does_not_mask_plaintext_secret_and_duplicate_keys(tool):
+    dummy = "abcDEF" + "1234567890"
+    cfg = {"mcp": {"servers": [{"name": "s1", "transport": "stdio", "command": "py",
+                                "args": ["${HOME}/x"], "env": {"API_KEY": dummy}}]}}
+    res = _invoke(tool, config=cfg)
+    assert res["success"] is False
+    assert "mcp.plaintext_secret" in _checks(res)
+    dup = _invoke(tool, config="mcp:\n  servers: []\n  servers: []\n")
+    assert "yaml.duplicate_key" in _checks(dup)
+    no_echo = _invoke(tool, config="mcp:\n  servers: []\n  bad line with " + dummy + "\n")
+    text = json.dumps(no_echo, ensure_ascii=False)
+    assert dummy not in text
+    null_fields = _invoke(tool, config={"mcp": {"servers": [{"name": "s1", "transport": "stdio", "command": "py", "args": None}]}})
+    assert "mcp.invalid_args" in _checks(null_fields)
+
+
+def test_stream_yields_one_result(tool):
+    async def _run():
+        return [x async for x in tool.stream({"config": {"mcp": {"servers": []}}})]
+
+    out = asyncio.run(_run())
+    assert len(out) == 1
+    assert out[0]["success"] is True
+
+
+def test_missing_servers_key_reports_null_and_early_returns_have_full_shape(tool):
+    res = _invoke(tool, config="mcp:\n  transport: stdio\n")
+    assert res["success"] is False
+    assert "mcp.servers_null" in _checks(res)
+
+    expected_keys = {"success", "server_count", "truncated", "total_findings", "error_count", "warning_count", "errors", "warnings"}
+    for kw in [{}, {"config": ""}, {"config": "x" * 100_001}]:
+        early = _invoke(tool, **kw)
+        assert expected_keys <= set(early.keys())
+        assert early["success"] is False
+        assert early["errors"]
+
+
+def test_prefixed_credential_and_yaml_inline_comment(tool):
+    """Prefixed env-style credential names and trailing YAML comments must be handled."""
+    dummy = "abcDEF" + "1234567890"
+    yaml_text = (
+        "mcp: # top comment\n"
+        "  servers: # list below\n"
+        "    - name: s1\n"
+        "      transport: stdio\n"
+        "      command: python\n"
+        "      env:\n"
+        "        OPENAI_API_KEY: " + dummy + " # inline secret\n"
+    )
+    res = _invoke(tool, config=yaml_text)
+    assert res["success"] is False
+    assert "mcp.plaintext_secret" in _checks(res)
+    assert "yaml.syntax" not in _checks(res)
+
+def test_yaml_same_indent_sequence_and_nested_same_keys(tool):
+    """PyYAML-valid unindented sequence and repeated nested env keys must not be misreported."""
+    unindented = (
+        "mcp:\n"
+        "  servers:\n"
+        "  - name: local\n"
+        "    transport: stdio\n"
+        "    command: python\n"
+        "  - name: remote\n"
+        "    transport: streamable-http\n"
+        "    url: https://example.com/mcp\n"
+    )
+    res = _invoke(tool, config=unindented)
+    assert res["success"] is True, res
+    assert res["server_count"] == 2
+
+    nested_same_keys = (
+        "mcp:\n"
+        "  servers:\n"
+        "    - name: s1\n"
+        "      transport: stdio\n"
+        "      command: python\n"
+        "      env:\n"
+        "        PATH: /usr/bin\n"
+        "    - name: s2\n"
+        "      transport: stdio\n"
+        "      command: python\n"
+        "      env:\n"
+        "        PATH: /usr/bin\n"
+    )
+    res2 = _invoke(tool, config=nested_same_keys)
+    assert res2["success"] is True, res2
+    assert res2["server_count"] == 2
