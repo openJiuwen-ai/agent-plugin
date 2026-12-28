@@ -15,6 +15,7 @@ generated: true
 | 模块 |
 |---|
 | [extensions/token-insights](#module-extensions-token-insights) |
+| [plugins/skill-regression](#module-plugins-skill-regression) |
 | [tests/plugins/token-insights](#module-tests-plugins-token-insights) |
 
 <a id="module-extensions-token-insights"></a>
@@ -24,6 +25,14 @@ generated: true
 | ID / 文档 | 类型 | 标题 | 作者 | 关联 D |
 |---|---|---|---|---|
 | [F_20261224_1631_token-insights](F_20261224_1631_token-insights.md) | F | WorkSwarm Token 消耗看板源码合入与验证 | 待确认 | 无独立 D：沿用已经在 WorkSwarm 验证的 1.0.0 扩展及其数据口径，本次只收录源码、打包入口和测试。 |
+
+<a id="module-plugins-skill-regression"></a>
+
+## plugins/skill-regression
+
+| ID / 文档 | 类型 | 标题 | 作者 | 关联 D |
+|---|---|---|---|---|
+| [F_20261228_2233_skill-regression](F_20261228_2233_skill-regression.md) | F | 技能版本分组回归评测与局部复测 | freyalx | 无独立 D：移植已有 em.Agent 离线评测能力，按当前插件规范提供独立工具。 |
 
 <a id="module-tests-plugins-token-insights"></a>
 

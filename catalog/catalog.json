@@ -111,6 +111,43 @@
       "path": "plugins/image-ocr"
     },
     {
+      "id": "skill-regression",
+      "version": "0.1.1",
+      "display_name": {
+        "zh": "技能演进评测与回归检测",
+        "en": "Skill regression analysis"
+      },
+      "display_description": {
+        "zh": "按场景对比技能新旧版本，拦截关键用例退步，并根据工作流依赖定位需要重新验证的步骤。",
+        "en": "Detect regressions across evaluation slices and identify which dependent steps to rerun."
+      },
+      "category": "Engineering",
+      "tags": [
+        {
+          "zh": "回归测试",
+          "en": "Regression tests"
+        },
+        {
+          "zh": "技能评估",
+          "en": "Skill evaluation"
+        },
+        {
+          "zh": "增量验证",
+          "en": "Incremental validation"
+        }
+      ],
+      "capabilities": {
+        "skills": [],
+        "tools": [
+          "AttributeTool",
+          "PlanReplayTool",
+          "CompareVersionsTool"
+        ],
+        "rails": []
+      },
+      "path": "plugins/skill-regression"
+    },
+    {
       "id": "web-to-markdown",
       "version": "1.0.0",
       "display_name": {

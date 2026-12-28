@@ -1,0 +1,87 @@
+{
+  "id": "skill-regression",
+  "name": "技能演进评测与回归检测",
+  "description": "按场景对比技能新旧版本，拦截关键用例退步，并根据工作流依赖定位需要重新验证的步骤。",
+  "version": "0.1.1",
+  "source": "local",
+  "package_type": "plugin",
+  "display_name": {
+    "zh": "技能演进评测与回归检测",
+    "en": "Skill regression analysis"
+  },
+  "display_description": {
+    "zh": "按场景对比技能新旧版本，拦截关键用例退步，并根据工作流依赖定位需要重新验证的步骤。",
+    "en": "Detect regressions across evaluation slices and identify which dependent steps to rerun."
+  },
+  "default_init_input": {
+    "en": "Check whether the higher overall score hides a regression or false approval.",
+    "zh": "新版本总分提高了，检查各场景是否有退步或误放行。"
+  },
+  "quick_inputs": [
+    {
+      "en": "Check whether the higher overall score hides a regression or false approval.",
+      "zh": "新版本总分提高了，检查各场景是否有退步或误放行。"
+    },
+    {
+      "en": "Which steps depend on the retriever I just changed?",
+      "zh": "检索步骤有修改，哪些下游节点要重跑？"
+    },
+    {
+      "en": "Triage failures into missing inputs, implementation defects or skill revisions.",
+      "zh": "根据失败记录判断先补资料、修程序还是调整技能。"
+    }
+  ],
+  "category": "Engineering",
+  "tags": [
+    {
+      "zh": "回归测试",
+      "en": "Regression tests"
+    },
+    {
+      "zh": "技能评估",
+      "en": "Skill evaluation"
+    },
+    {
+      "zh": "增量验证",
+      "en": "Incremental validation"
+    }
+  ],
+  "tools": [
+    {
+      "class": "AttributeTool",
+      "file": "tools/regression_tool.py",
+      "display_name": {
+        "zh": "定位错误来源",
+        "en": "Triage failure"
+      },
+      "display_description": {
+        "zh": "定位错误来源，只返回检查结果",
+        "en": "Triage failure without side effects"
+      }
+    },
+    {
+      "class": "PlanReplayTool",
+      "file": "tools/regression_tool.py",
+      "display_name": {
+        "zh": "计算局部重放范围",
+        "en": "Plan partial replay"
+      },
+      "display_description": {
+        "zh": "计算局部重放范围，只返回检查结果",
+        "en": "Plan partial replay without side effects"
+      }
+    },
+    {
+      "class": "CompareVersionsTool",
+      "file": "tools/regression_tool.py",
+      "display_name": {
+        "zh": "按场景验收技能",
+        "en": "Check skill revisions"
+      },
+      "display_description": {
+        "zh": "按场景验收技能，只返回检查结果",
+        "en": "Check skill revisions without side effects"
+      }
+    }
+  ]
+}
