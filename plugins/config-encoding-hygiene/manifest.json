@@ -1,0 +1,70 @@
+{
+  "version": "1.0.0",
+  "package_type": "plugin",
+  "id": "config-encoding-hygiene",
+  "name": "配置编码体检",
+  "description": "对 Agent 插件与 MCP 配置文件做编码与占位符预检，找出 UTF-8 BOM、GBK 乱码、混合换行、未替换占位符与凭据形态字面量。",
+  "display_name": {
+    "en": "Config Encoding Hygiene",
+    "zh": "配置编码体检"
+  },
+  "display_description": {
+    "en": "Preflight UTF-8 BOM, GBK decode failures, mixed line endings, unresolved placeholders and credential literals in config files.",
+    "zh": "预检配置文件中的 UTF-8 BOM、GBK 乱码、混合换行、未替换占位符与凭据形态字面量，避免装载失败。"
+  },
+  "category": "Engineering",
+  "source": "local",
+  "avatar": "",
+  "default_init_input": {
+    "en": "Check these config files for UTF-8 BOM, GBK corruption, mixed line endings and unresolved placeholders before I publish them.",
+    "zh": "发布前帮我检查这批配置文件有没有 UTF-8 BOM、GBK 乱码、混合换行和未替换的占位符。"
+  },
+  "tags": [
+    {
+      "en": "Encoding",
+      "zh": "编码"
+    },
+    {
+      "en": "Config Preflight",
+      "zh": "配置预检"
+    },
+    {
+      "en": "Windows",
+      "zh": "Windows 兼容"
+    }
+  ],
+  "quick_inputs": [
+    {
+      "en": "Check these config files for UTF-8 BOM, GBK corruption, mixed line endings and unresolved placeholders before I publish them.",
+      "zh": "发布前帮我检查这批配置文件有没有 UTF-8 BOM、GBK 乱码、混合换行和未替换的占位符。"
+    },
+    {
+      "en": "Why does my manifest.json fail with 'Unexpected UTF-8 BOM' on Windows?",
+      "zh": "为什么我的 manifest.json 在 Windows 上总报 Unexpected UTF-8 BOM？"
+    },
+    {
+      "en": "Find unreplaced ${VAR} placeholders and credential-shaped literals in my .env and MCP config.",
+      "zh": "找出 .env 与 MCP 配置里未替换的 ${VAR} 占位符和凭据形态字面量。"
+    }
+  ],
+  "skills": [
+    {
+      "dir": "./skills/encoding-hygiene",
+      "mode": "all"
+    }
+  ],
+  "tools": [
+    {
+      "file": "tools/check_config_encoding_tool.py",
+      "class": "CheckConfigEncodingTool",
+      "display_name": {
+        "en": "Check Config Encoding Tool",
+        "zh": "配置编码体检工具"
+      },
+      "display_description": {
+        "en": "Inspects a caller-supplied map of config files for BOM, invalid UTF-8, mixed line endings, placeholder drift and credential literals.",
+        "zh": "检查调用方提供的配置文件映射，报告 BOM、非法 UTF-8、混合换行、占位符漂移与凭据字面量。"
+      }
+    }
+  ]
+}

@@ -37,6 +37,43 @@
       "path": "plugins/bee-pet"
     },
     {
+      "id": "config-encoding-hygiene",
+      "version": "1.0.0",
+      "display_name": {
+        "en": "Config Encoding Hygiene",
+        "zh": "配置编码体检"
+      },
+      "display_description": {
+        "en": "Preflight UTF-8 BOM, GBK decode failures, mixed line endings, unresolved placeholders and credential literals in config files.",
+        "zh": "预检配置文件中的 UTF-8 BOM、GBK 乱码、混合换行、未替换占位符与凭据形态字面量，避免装载失败。"
+      },
+      "category": "Engineering",
+      "tags": [
+        {
+          "en": "Encoding",
+          "zh": "编码"
+        },
+        {
+          "en": "Config Preflight",
+          "zh": "配置预检"
+        },
+        {
+          "en": "Windows",
+          "zh": "Windows 兼容"
+        }
+      ],
+      "capabilities": {
+        "skills": [
+          "encoding-hygiene"
+        ],
+        "tools": [
+          "CheckConfigEncodingTool"
+        ],
+        "rails": []
+      },
+      "path": "plugins/config-encoding-hygiene"
+    },
+    {
       "id": "example-plugin",
       "version": "1.0.0",
       "display_name": {
