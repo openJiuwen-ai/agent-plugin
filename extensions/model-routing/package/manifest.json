@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "package_type": "extension",
+  "package": {
+    "id": "model-routing",
+    "version": "1.0.0",
+    "domain": "agentserver"
+  },
+  "extensions": [
+    {
+      "id": "main",
+      "runtime": "backend",
+      "module": "routing/extension.py"
+    }
+  ]
+}
