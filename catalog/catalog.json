@@ -111,6 +111,43 @@
       "path": "plugins/image-ocr"
     },
     {
+      "id": "sql-ddl-guide",
+      "version": "1.0.0",
+      "display_name": {
+        "en": "SQL DDL Guide",
+        "zh": "SQL 表结构速查"
+      },
+      "display_description": {
+        "en": "Turn local SQL CREATE TABLE statements into a Mermaid ER diagram and column dictionary, fully offline.",
+        "zh": "把本地 SQL 建表语句整理为 Mermaid ER 图与字段字典，离线零依赖。"
+      },
+      "category": "Engineering",
+      "tags": [
+        {
+          "en": "SQL",
+          "zh": "SQL"
+        },
+        {
+          "en": "ER Diagram",
+          "zh": "ER 图"
+        },
+        {
+          "en": "Schema",
+          "zh": "表结构"
+        }
+      ],
+      "capabilities": {
+        "skills": [
+          "sql-ddl-guide"
+        ],
+        "tools": [
+          "SqlDdlGuideTool"
+        ],
+        "rails": []
+      },
+      "path": "plugins/sql-ddl-guide"
+    },
+    {
       "id": "web-to-markdown",
       "version": "1.0.0",
       "display_name": {
