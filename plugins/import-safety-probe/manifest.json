@@ -1,0 +1,70 @@
+{
+  "version": "1.0.0",
+  "package_type": "plugin",
+  "id": "import-safety-probe",
+  "name": "导入安全体检",
+  "description": "离线 AST 审计插件模块顶层代码，找出 import 期副作用、未声明三方依赖与缺失的降级处理，避免装载期崩溃。",
+  "display_name": {
+    "en": "Import Safety Probe",
+    "zh": "导入安全体检"
+  },
+  "display_description": {
+    "en": "AST audit of plugin top-level code for import-time side effects, undeclared third-party imports and missing graceful degradation.",
+    "zh": "离线审计插件顶层代码，找出 import 期副作用、未声明三方依赖与缺失降级，避免装载期崩溃。"
+  },
+  "category": "Engineering",
+  "source": "local",
+  "avatar": "",
+  "default_init_input": {
+    "en": "Audit this plugin module source for import-time side effects, undeclared third-party imports and missing degradation.",
+    "zh": "帮我审计这份插件模块源码：找出 import 期副作用、未声明三方依赖和缺失降级。"
+  },
+  "tags": [
+    {
+      "en": "Import Hygiene",
+      "zh": "导入卫生"
+    },
+    {
+      "en": "Static Audit",
+      "zh": "静态审计"
+    },
+    {
+      "en": "Dependency Safety",
+      "zh": "依赖安全"
+    }
+  ],
+  "quick_inputs": [
+    {
+      "en": "Audit this plugin module source for import-time side effects, undeclared third-party imports and missing degradation.",
+      "zh": "帮我审计这份插件模块源码：找出 import 期副作用、未声明三方依赖和缺失降级。"
+    },
+    {
+      "en": "Find top-level network calls, file writes and subprocess spawns in my plugin tools.",
+      "zh": "找出插件 tool 模块顶层发起网络请求、写文件和启动子进程的调用。"
+    },
+    {
+      "en": "Check whether my third-party imports degrade gracefully with success=false when the package is missing.",
+      "zh": "检查三方依赖缺失时我的插件是否会优雅降级返回 success=false。"
+    }
+  ],
+  "skills": [
+    {
+      "dir": "./skills/import-hygiene",
+      "mode": "all"
+    }
+  ],
+  "tools": [
+    {
+      "file": "tools/import_safety_probe_tool.py",
+      "class": "ImportSafetyProbeTool",
+      "display_name": {
+        "en": "Import Safety Probe Tool",
+        "zh": "导入安全体检工具"
+      },
+      "display_description": {
+        "en": "AST-based import-time expression scanner that reports side effects, undeclared third-party imports and missing try/except degradation.",
+        "zh": "基于 AST 扫描顶层立即执行表达式，报告副作用、未声明三方依赖与缺失降级。"
+      }
+    }
+  ]
+}
