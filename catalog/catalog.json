@@ -76,6 +76,43 @@
       "path": "plugins/example-plugin"
     },
     {
+      "id": "hot-load-rehearsal",
+      "version": "1.0.0",
+      "display_name": {
+        "en": "Hot-Load Rehearsal",
+        "zh": "热加载预演"
+      },
+      "display_description": {
+        "en": "Rehearse the official canonical hot-load chain before a plugin PR: two-pass load to catch binding residue, plus manifest, ToolCard, Rail and catalog contract checks.",
+        "zh": "提交插件 PR 前复现官方热加载链，两次加载检测绑定残留，并核对清单、工具卡与 Rail 契约。"
+      },
+      "category": "Engineering",
+      "tags": [
+        {
+          "en": "Plugin Development",
+          "zh": "插件开发"
+        },
+        {
+          "en": "Hot Load",
+          "zh": "热加载"
+        },
+        {
+          "en": "Pre-PR Check",
+          "zh": "提 PR 预检"
+        }
+      ],
+      "capabilities": {
+        "skills": [
+          "hot-load-drill"
+        ],
+        "tools": [
+          "HotLoadRehearseTool"
+        ],
+        "rails": []
+      },
+      "path": "plugins/hot-load-rehearsal"
+    },
+    {
       "id": "image-ocr",
       "version": "1.0.0",
       "display_name": {

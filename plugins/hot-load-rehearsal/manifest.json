@@ -1,0 +1,70 @@
+{
+  "version": "1.0.0",
+  "package_type": "plugin",
+  "id": "hot-load-rehearsal",
+  "name": "热加载预演",
+  "description": "在提交 PR 前复现 JiuwenSwarm 官方插件热加载链，两次加载检测绑定残留，并核对 manifest、ToolCard、Rail 与目录规范。",
+  "display_name": {
+    "en": "Hot-Load Rehearsal",
+    "zh": "热加载预演"
+  },
+  "display_description": {
+    "en": "Rehearse the official canonical hot-load chain before a plugin PR: two-pass load to catch binding residue, plus manifest, ToolCard, Rail and catalog contract checks.",
+    "zh": "提交插件 PR 前复现官方热加载链，两次加载检测绑定残留，并核对清单、工具卡与 Rail 契约。"
+  },
+  "category": "Engineering",
+  "source": "local",
+  "avatar": "",
+  "default_init_input": {
+    "en": "Rehearse my plugin package: check manifest, ToolCard, Rail lifecycle and run a two-pass hot load to tell me what CI will reject.",
+    "zh": "预演我刚写好的插件包：检查 manifest、ToolCard、Rail 生命周期并做两次热加载，告诉我哪里会被 CI 拦下。"
+  },
+  "tags": [
+    {
+      "en": "Plugin Development",
+      "zh": "插件开发"
+    },
+    {
+      "en": "Hot Load",
+      "zh": "热加载"
+    },
+    {
+      "en": "Pre-PR Check",
+      "zh": "提 PR 预检"
+    }
+  ],
+  "quick_inputs": [
+    {
+      "en": "Rehearse my plugin package: check manifest, ToolCard, Rail lifecycle and run a two-pass hot load to tell me what CI will reject.",
+      "zh": "预演我刚写好的插件包：检查 manifest、ToolCard、Rail 生命周期并做两次热加载，告诉我哪里会被 CI 拦下。"
+    },
+    {
+      "en": "Check whether my plugin manifest matches catalog/catalog.json and whether version was bumped.",
+      "zh": "核对插件 manifest 与 catalog/catalog.json 是否一致、版本号有没有递增。"
+    },
+    {
+      "en": "Explain why my rail may leak prompt sections or fail the official hot-load worker.",
+      "zh": "解释我的 Rail 为什么会泄漏提示词段、或为什么过不了官方热加载校验。"
+    }
+  ],
+  "skills": [
+    {
+      "dir": "./skills/hot-load-drill",
+      "mode": "all"
+    }
+  ],
+  "tools": [
+    {
+      "file": "tools/hot_load_rehearse_tool.py",
+      "class": "HotLoadRehearseTool",
+      "display_name": {
+        "en": "Hot-Load Rehearse Tool",
+        "zh": "热加载预演工具"
+      },
+      "display_description": {
+        "en": "Runs a two-pass canonical hot-load rehearsal plus static contract checks on a local plugin package directory and returns a structured defect report.",
+        "zh": "对本地插件包目录执行两次规范热加载预演及静态契约检查，返回结构化缺陷报告。"
+      }
+    }
+  ]
+}
