@@ -1,0 +1,70 @@
+{
+  "version": "1.0.0",
+  "package_type": "plugin",
+  "id": "mcp-stdio-frame-check",
+  "name": "MCP stdio 帧体检",
+  "description": "离线解析捕获的 MCP stdio 协议输出，找出混入的非 JSON-RPC 日志、乱码编码、畸形帧、分页遗漏与重复工具名。",
+  "display_name": {
+    "en": "MCP stdio Frame Check",
+    "zh": "MCP stdio 帧体检"
+  },
+  "display_description": {
+    "en": "Offline validator for captured MCP stdio JSON-RPC frames: contaminating log lines, encoding faults, malformed frames and pagination gaps.",
+    "zh": "离线体检捕获的 MCP stdio 协议输出，找出混入日志、编码乱码、畸形帧、分页遗漏与重复工具名。"
+  },
+  "category": "Engineering",
+  "source": "local",
+  "avatar": "",
+  "default_init_input": {
+    "en": "Check this captured MCP stdio output for non-protocol lines, encoding faults and missing tools/list pages.",
+    "zh": "帮我检查这份捕获的 MCP stdio 输出里有没有混入日志、编码乱码和 tools/list 分页遗漏。"
+  },
+  "tags": [
+    {
+      "en": "MCP",
+      "zh": "MCP 协议"
+    },
+    {
+      "en": "JSON-RPC",
+      "zh": "JSON-RPC"
+    },
+    {
+      "en": "Diagnostics",
+      "zh": "诊断"
+    }
+  ],
+  "quick_inputs": [
+    {
+      "en": "Check this captured MCP stdio output for non-protocol lines, encoding faults and missing tools/list pages.",
+      "zh": "帮我检查这份捕获的 MCP stdio 输出里有没有混入日志、编码乱码和 tools/list 分页遗漏。"
+    },
+    {
+      "en": "Find out why my Windows MCP stdio server fails with UnicodeDecodeError on Chinese output.",
+      "zh": "排查 Windows 上 MCP stdio 服务输出中文就报 UnicodeDecodeError 的原因。"
+    },
+    {
+      "en": "Detect duplicate tool names and invalid inputSchema in a tools/list response capture.",
+      "zh": "检查 tools/list 响应里有没有重复工具名和非法 inputSchema。"
+    }
+  ],
+  "skills": [
+    {
+      "dir": "./skills/mcp-stdio-hygiene",
+      "mode": "all"
+    }
+  ],
+  "tools": [
+    {
+      "file": "tools/check_mcp_stdio_frames_tool.py",
+      "class": "CheckMcpStdioFramesTool",
+      "display_name": {
+        "en": "Check MCP stdio Frames Tool",
+        "zh": "MCP stdio 帧体检工具"
+      },
+      "display_description": {
+        "en": "Parses a caller-supplied capture as newline-delimited JSON-RPC 2.0 frames and reports contamination, encoding, schema and pagination defects.",
+        "zh": "按行解析调用方提供的 MCP 协议捕获，报告日志污染、编码、Schema 与分页缺陷。"
+      }
+    }
+  ]
+}

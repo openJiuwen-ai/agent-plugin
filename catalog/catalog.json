@@ -111,6 +111,43 @@
       "path": "plugins/image-ocr"
     },
     {
+      "id": "mcp-stdio-frame-check",
+      "version": "1.0.0",
+      "display_name": {
+        "en": "MCP stdio Frame Check",
+        "zh": "MCP stdio 帧体检"
+      },
+      "display_description": {
+        "en": "Offline validator for captured MCP stdio JSON-RPC frames: contaminating log lines, encoding faults, malformed frames and pagination gaps.",
+        "zh": "离线体检捕获的 MCP stdio 协议输出，找出混入日志、编码乱码、畸形帧、分页遗漏与重复工具名。"
+      },
+      "category": "Engineering",
+      "tags": [
+        {
+          "en": "MCP",
+          "zh": "MCP 协议"
+        },
+        {
+          "en": "JSON-RPC",
+          "zh": "JSON-RPC"
+        },
+        {
+          "en": "Diagnostics",
+          "zh": "诊断"
+        }
+      ],
+      "capabilities": {
+        "skills": [
+          "mcp-stdio-hygiene"
+        ],
+        "tools": [
+          "CheckMcpStdioFramesTool"
+        ],
+        "rails": []
+      },
+      "path": "plugins/mcp-stdio-frame-check"
+    },
+    {
       "id": "web-to-markdown",
       "version": "1.0.0",
       "display_name": {
