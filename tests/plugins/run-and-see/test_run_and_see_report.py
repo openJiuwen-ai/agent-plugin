@@ -120,6 +120,39 @@ def test_totals_must_match(desk):
     assert desk.check(None, report_path=path)["verdict"] == "unclear"
 
 
+@pytest.mark.parametrize("field", ["failures", "errors", "skipped"])
+def test_summary_cannot_hide_a_missing_result(desk, field):
+    path = desk.report(GOOD, extra=f' {field}="1"')
+    assert desk.check(None, report_path=path)["verdict"] == "unclear"
+
+
+def test_failure_claim_needs_consistent_totals(desk):
+    path = desk.report(FAIL, extra=' failures="0"')
+    assert desk.check(None, report_path=path, tests=["test_bad"], said="fail")["verdict"] == "unclear"
+
+
+def test_nested_totals_use_each_suite_and_not_merged_names(desk):
+    first = f'<testsuite tests="1" failures="1">{FAIL}</testsuite>'
+    second = f'<testsuite tests="2" failures="0">{GOOD}</testsuite>'
+    xml = f'<testsuites tests="3" failures="1">{first}{second}</testsuites>'
+    path = desk.code.with_suffix(".xml")
+    path.write_text(xml, encoding="utf-8")
+    assert desk.check(None, report_path=str(path), tests=["test_full"])["verdict"] == "holds"
+    path.write_text(xml.replace('failures="1"', 'failures="0"', 1), encoding="utf-8")
+    assert desk.check(None, report_path=str(path), tests=["test_full"])["verdict"] == "unclear"
+
+
+@pytest.mark.parametrize("value", ["not-a-number", "-1", "9" * 5000])
+def test_unusable_summary_counts_do_not_confirm_success(desk, value):
+    path = desk.report(GOOD, extra=f' failures="{value}"')
+    assert desk.check(None, report_path=path)["verdict"] == "unclear"
+
+
+def test_consistent_totals_allow_named_success(desk):
+    path = desk.report(GOOD + FAIL + SKIP, extra=' failures="01" errors="0" skipped="1"')
+    assert desk.check(None, report_path=path, tests=["test_full"])["verdict"] == "holds"
+
+
 def test_tests_that_vanished(desk):
     before = desk.report(GOOD + FAIL, "before.xml")
     got = desk.check(GOOD, before_path=before)

@@ -58,7 +58,8 @@ class _Report:
         self.started: float | None = None
         self.odd = False
         self._stack: list[str] = []
-        self._suites: list[tuple[str, int, int]] = []
+        self._suites: list[tuple[dict, int, int, dict]] = []
+        self._counts = {"failed": 0, "error": 0, "skipped": 0}
         self._case: dict | None = None
         self._seen = self._doubled = 0
         self._text: dict | None = None
@@ -68,7 +69,8 @@ class _Report:
             raise Refused("shape")
         self._stack.append(tag)
         if tag in {"testsuite", "testsuites"}:
-            self._suites.append((attrs.get("tests", ""), self._seen, self._doubled))
+            totals = {k: attrs[k] for k in ("tests", "failures", "errors", "skipped") if k in attrs}
+            self._suites.append((totals, self._seen, self._doubled, self._counts.copy()))
             self._clock(attrs.get("timestamp", ""))
         elif tag == "testcase":
             self._seen += 1
@@ -92,6 +94,10 @@ class _Report:
     def end(self, tag: str) -> None:
         self._stack.pop()
         if tag == "testcase" and self._case is not None:
+            # 汇总数针对原始用例，不能用跨套件合并同名用例后的结果来比。
+            state = self._case["state"]
+            if state in self._counts:
+                self._counts[state] += 1
             key = (self._case["class"], self._case["name"])
             old = self.cases.get(key)
             if old is None or _RANK[self._case["state"]] > _RANK[old["state"]]:
@@ -100,9 +106,22 @@ class _Report:
                 self._doubled += 1  # 收尾时的报错会另记一条，有的版本数目里算它，有的不算
             self._case = None
         elif tag in {"testsuite", "testsuites"}:
-            said, seen, doubled = self._suites.pop()
-            if said.isdigit() and not self._seen - seen - (self._doubled - doubled) <= int(said) <= self._seen - seen:
-                self.odd = True
+            totals, seen, doubled, before = self._suites.pop()
+            for field, value in totals.items():
+                value = value.strip()
+                if not value.isascii() or not value.isdecimal():
+                    self.odd = True
+                    continue
+                # 声明值可能远超解释器允许转换的位数。
+                digits = value.lstrip("0") or "0"
+                if field == "tests":
+                    size = self._seen - seen
+                    if len(digits) > len(str(MOST_CASES)) or not size - (self._doubled - doubled) <= int(digits) <= size:
+                        self.odd = True
+                else:
+                    state = {"failures": "failed", "errors": "error", "skipped": "skipped"}[field]
+                    if digits != str(self._counts[state] - before[state]):
+                        self.odd = True
         elif tag in {"failure", "error", "skipped"}:
             self._text = None
 
