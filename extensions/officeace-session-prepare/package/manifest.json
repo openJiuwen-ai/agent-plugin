@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "package_type": "extension",
+  "package": {
+    "id": "officeace.session-prepare",
+    "version": "1.0.0",
+    "domain": "agentserver"
+  },
+  "display": {
+    "name": {
+      "zh": "OfficeAce 会话准备策略",
+      "en": "OfficeAce Session Prepare Policy"
+    },
+    "description": {
+      "zh": "允许 OfficeAce 在首聊前预建会话。",
+      "en": "Allow OfficeAce to prepare a session before its first message."
+    }
+  },
+  "extensions": [
+    {
+      "id": "main",
+      "runtime": "backend",
+      "module": "extension.py"
+    }
+  ],
+  "requires": {
+    "host": ">=0.2.0"
+  },
+  "enable": true
+}
