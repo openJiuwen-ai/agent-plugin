@@ -1,0 +1,84 @@
+{
+  "version": "1.0.0",
+  "package_type": "plugin",
+  "id": "run-and-see",
+  "name": "真跑一下",
+  "description": "改完说测试都过了，拿测试报告对一遍；说自己跑过却没跑，提醒一次。",
+  "display_name": {
+    "en": "Run and See",
+    "zh": "真跑一下"
+  },
+  "display_description": {
+    "en": "Said the tests pass? Check it against the test report. Said it ran the code but never did? It gets one reminder.",
+    "zh": "改完说测试都过了，拿测试报告对一遍，看是不是真的。说自己跑过却没跑，会提醒一次。"
+  },
+  "category": "Engineering",
+  "source": "local",
+  "avatar": "",
+  "default_init_input": {
+    "en": "I changed the code and the tests are said to pass. Check the test report to see if that holds.",
+    "zh": "代码改完了，说是测试都过了。拿测试报告对一遍，看是不是真的。"
+  },
+  "tags": [
+    {
+      "en": "Test report",
+      "zh": "测试对账"
+    },
+    {
+      "en": "Honest results",
+      "zh": "如实汇报"
+    },
+    {
+      "en": "After a change",
+      "zh": "改完核对"
+    }
+  ],
+  "quick_inputs": [
+    {
+      "en": "I changed the code and the tests are said to pass. Check the test report to see if that holds.",
+      "zh": "代码改完了，说是测试都过了。拿测试报告对一遍，看是不是真的。"
+    },
+    {
+      "en": "Compare this test report with the one from before the change: did any tests go missing or get skipped?",
+      "zh": "把这份测试报告和改之前的比一比，有没有测试悄悄少了，或者被跳过了。"
+    },
+    {
+      "en": "I wrote a test that reproduces the bug. Check in the report that it really fails.",
+      "zh": "我写了一条能复现问题的测试，看看报告里它是不是真的没过。"
+    }
+  ],
+  "skills": [
+    {
+      "dir": "./skills/check-after-change",
+      "mode": "all"
+    }
+  ],
+  "tools": [
+    {
+      "file": "tools/check_test_report_tool.py",
+      "class": "CheckTestReportTool",
+      "display_name": {
+        "en": "Check a test report",
+        "zh": "核对测试报告"
+      },
+      "display_description": {
+        "en": "Checks whether the tests really ran after the change and passed.",
+        "zh": "看测试是不是改完才跑的、该过的过没过、有没有悄悄少了。"
+      }
+    }
+  ],
+  "rails": [
+    {
+      "file": "rails/run_first_rail.py",
+      "class": "RunFirstRail",
+      "display_name": {
+        "en": "Did it really run?",
+        "zh": "真的跑过吗"
+      },
+      "display_description": {
+        "en": "Asks once for a real run or a correction when the agent says it ran something but nothing could have run.",
+        "zh": "说自己跑过、其实一次都没跑时，提醒它去跑或者改口，每次提问最多一回。"
+      }
+    }
+  ]
+}
