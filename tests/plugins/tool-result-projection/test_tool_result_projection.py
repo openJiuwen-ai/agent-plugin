@@ -64,9 +64,10 @@ def test_missing_result(tool):
 
 
 def test_invalid_budget(tool):
-    assert _invoke(tool, result="{}", max_chars=0)["success"] is False
-    assert _invoke(tool, result="{}", max_array_items=-1)["success"] is False
-    assert _invoke(tool, result="{}", max_total_chars=0)["success"] is False
+    for name in ("max_chars", "max_array_items", "max_object_keys", "max_depth", "max_total_chars"):
+        for bad in (0, -1):
+            assert _invoke(tool, result="{}", **{name: bad})["success"] is False
+    assert _invoke(tool, result="{}", max_depth=101)["success"] is False
     assert _invoke(tool, result="{}", sensitive_keys="bad")["success"] is False
 
 
