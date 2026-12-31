@@ -241,6 +241,60 @@ def test_prefixed_credential_without_leading_word_boundary(tool):
     assert res["success"] is False
     assert "mcp.plaintext_secret" in _checks(res)
 
+    # The bounded regex must still match credential keywords embedded in long values.
+    long_cfg = {"mcp": {"servers": [{"name": "s1", "transport": "stdio", "command": "py",
+                                     "env": {"NOISE": "a" * 90_000, "X-API-KEY": dummy}}]}}
+    assert "mcp.plaintext_secret" in _checks(_invoke(tool, config=long_cfg))
+
+
+def test_large_config_does_not_block_on_secret_regex(tool):
+    """A ~100k-char config with credential-like keywords must finish quickly."""
+    import time
+
+    noisy = "api_key" + "a" * 99_000
+    cfg = {"mcp": {"servers": [{"name": "s1", "transport": "stdio", "command": "py",
+                                "env": {"NOISE": noisy}}]}}
+    t0 = time.monotonic()
+    res = _invoke(tool, config=cfg)
+    assert time.monotonic() - t0 < 2.0
+    assert res["success"] is True
+
+
+def test_yaml_nested_mapping_at_same_indent_is_not_flattened(tool):
+    """Nested 'key:' at the same indent as a sibling server key belongs to that server."""
+    yaml_text = (
+        "mcp:\n"
+        "  servers:\n"
+        "    - name: s1\n"
+        "      transport: stdio\n"
+        "      env:\n"
+        "        PATH: /usr/bin\n"
+        "      command: python\n"
+    )
+    res = _invoke(tool, config=yaml_text)
+    assert res["success"] is True, res
+    assert res["server_count"] == 1
+    assert "yaml.duplicate_key" not in _checks(res)
+    assert "mcp.missing_command" not in _checks(res)
+
+    # Same-indent duplicate env keys inside one server must still be reported.
+    dup_env = yaml_text.replace("      command: python\n", "      env:\n        HOME: /home\n")
+    res_dup = _invoke(tool, config=dup_env)
+    assert "yaml.duplicate_key" in _checks(res_dup)
+    assert "mcp.missing_command" in _checks(res_dup)
+
+    missing_cmd = (
+        "mcp:\n"
+        "  servers:\n"
+        "    - name: s1\n"
+        "      transport: stdio\n"
+        "      env:\n"
+        "        PATH: /usr/bin\n"
+    )
+    res2 = _invoke(tool, config=missing_cmd)
+    assert "mcp.missing_command" in _checks(res2)
+    assert "yaml.duplicate_key" not in _checks(res2)
+
 
 def test_yaml_duplicate_keys_reported_only_at_same_indent(tool):
     """Repeated keys in different nested mappings are legal; same-indent duplicates are not."""

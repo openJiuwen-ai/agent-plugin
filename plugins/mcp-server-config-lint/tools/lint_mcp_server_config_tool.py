@@ -22,15 +22,28 @@ MAX_TEXT_CHARS = 100_000
 MAX_SERVERS = 200
 MAX_FINDINGS = 500
 VALID_TRANSPORTS = {"stdio", "streamable-http", "sse", "http", "websocket"}
+# 有界前缀/值长度：避免无界 [A-Za-z0-9_-]* 在每个起始位置回溯成 O(n^2)，
+# 导致上限 10 万字符的大配置阻塞事件循环。
 SECRET_RE = re.compile(
-    r"(?i)(?:[A-Za-z0-9_-]*[_-])?(?:api[_-]?key|secret|access[_-]?token|password|passwd|authorization)[A-Za-z0-9_-]*"
-    r"['\"]?\s*[:=]\s*['\"]?[A-Za-z0-9_\-./+=]{8,}"
+    r"(?i)(?:[A-Za-z0-9_-]{0,32}[_-])?(?:api[_-]?key|secret|access[_-]?token|password|passwd|authorization)[A-Za-z0-9_-]{0,32}"
+    r"['\"]?\s*[:=]\s*['\"]?[A-Za-z0-9_\-./+=]{8,128}"
     r"|-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----|\bAKIA[0-9A-Z]{16}\b"
-    r"|\bgh[pousr]_[A-Za-z0-9]{30,}\b|\bBearer\s+[A-Za-z0-9._~+/=-]{8,}"
-    r"|\b[A-Za-z0-9_.-]*(?:token|apikey|api_key|auth|credential|private_key)[A-Za-z0-9_.-]*"
-    r"['\"]?\s*[:=]\s*['\"]?[A-Za-z0-9_\-./+=]{8,}"
+    r"|\bgh[pousr]_[A-Za-z0-9]{30,64}\b|\bBearer\s+[A-Za-z0-9._~+/=-]{8,128}"
+    r"|\b[A-Za-z0-9_.-]{0,32}(?:token|apikey|api_key|auth|credential|private_key)[A-Za-z0-9_.-]{0,32}"
+    r"['\"]?\s*[:=]\s*['\"]?[A-Za-z0-9_\-./+=]{8,128}"
 )
+# 正则关键字锚点：先线性扫描这些字面量是否存在，再运行 SECRET_RE，
+# 保证几乎不含凭据候选的长配置可在 O(n) 内跳过正则回溯。
+SECRET_KEYWORDS = ("api", "secret", "token", "password", "passwd", "authorization", "auth", "credential", "private_key", "key", "akia", "ghp", "gho", "ghu", "ghs", "ghr", "bearer")
 ENV_REF_RE = re.compile(r"^\$\{[A-Za-z_][A-Za-z0-9_]*\}$")
+
+
+def _contains_plaintext_secret(serialized: str) -> bool:
+    """Bounded credential scan with a linear pre-filter on keyword presence."""
+    lowered = serialized.lower()
+    if not any(kw in lowered for kw in SECRET_KEYWORDS):
+        return False
+    return SECRET_RE.search(serialized) is not None
 
 
 def _strip_inline_comment(text: str) -> str:
@@ -90,11 +103,12 @@ def _parse_simple_yaml(text: str, findings: list[dict[str, Any]]) -> Any:
                 # a shallower line ends that item (and its parent list).
                 if indent > top_indent:
                     return
-            else:
-                # Mapping keys belong to the frame if deeper than its key column;
-                # a same-indent "- " is allowed (PyYAML-valid unindented list).
-                if indent > top_indent or (is_seq_item and indent == top_indent):
-                    return
+                else:
+                    # Mapping keys belong to the frame when the next line is a
+                    # same-indent or deeper "key:" (not a "- " list item);
+                    # a same-indent "- " is allowed (PyYAML-valid unindented list).
+                    if indent > top_indent or (not is_seq_item and indent >= top_indent):
+                        return
             stack.pop()
 
     for pos, (lineno, indent, content) in enumerate(entries):
@@ -140,7 +154,7 @@ def _parse_simple_yaml(text: str, findings: list[dict[str, Any]]) -> Any:
                 nxt_indent, nxt_content = entries[pos + 1][1], entries[pos + 1][2]
                 if nxt_content.startswith("- ") and nxt_indent >= indent:
                     child, kind, child_indent = [], "list", nxt_indent
-                elif nxt_indent > indent:
+                elif nxt_indent >= indent and not nxt_content.startswith("- "):
                     child, kind, child_indent = {}, "map", nxt_indent
             parent[key] = child
             if child is not None:
@@ -261,7 +275,7 @@ def _audit_servers(servers: Any, findings: list[dict[str, Any]]) -> int:
         if "env" in data and not isinstance(data["env"], dict):
             findings.append({"severity": "error", "check": "mcp.invalid_env", "message": f"服务 {clean!r} env 必须是对象"})
         serialized = json.dumps(data, ensure_ascii=False, default=str)
-        if SECRET_RE.search(serialized):
+        if _contains_plaintext_secret(serialized):
             findings.append({
                 "severity": "error",
                 "check": "mcp.plaintext_secret",
