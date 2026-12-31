@@ -33,13 +33,13 @@ SECRET_BARE_VALUE_CHARS = r"A-Za-z0-9_\-./+=@!$%#&*?~,;:()"
 # JSON 字符串可能带 \" 与 \\ 转义；先做有界反转义再按统一键值检测。
 SECRET_KV_RE = re.compile(r'"(?P<key>[A-Za-z0-9_.\-]{1,128})"\s*:\s*"(?P<val>(?:\\.|[^"\\]){0,2048})"')
 SECRET_VALUE_RE = re.compile(r"(?!\$\{)[" + SECRET_VALUE_CHARS + r"]{8,2048}\Z")
-BEARER_RE = re.compile(r"\bBearer\s+[A-Za-z0-9._~+/=-]{8,2048}", re.IGNORECASE)
+BEARER_RE = re.compile(r"\bBearer\s+(?!\$\{)[A-Za-z0-9._~+/=-]{8,2048}", re.IGNORECASE)
 INLINE_SECRET_RE = re.compile(
     r"(?i)(?:^|[?&\s\"'`,{])"
     r"(?P<key>(?:[A-Za-z0-9]{0,32}[_-])?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|authorization|auth[_-]?token|token|private[_-]?key|cookie|session))"
     r"['\"]?\s*[:=]\s*"
-    r"(?:(?P<q>['\"])(?!\$\{)(?>(?:\\.|(?!(?P=q))[^\r\n])){8,2048}(?P=q)"
-    r"|(?!\$\{)[" + SECRET_BARE_VALUE_CHARS + r"]{8,2048}(?=[\s,;\]}\"'\r\n]|\Z))"
+    r"(?:(?P<q>['\"])(?!\$\{)(?!(?:Bearer|Basic|Token|ApiKey)\s+\$\{)(?>(?:\\.|(?!(?P=q))[^\r\n])){8,2048}(?P=q)"
+    r"|(?!\$\{)(?!(?:Bearer|Basic|Token|ApiKey)\s+\$\{)[" + SECRET_BARE_VALUE_CHARS + r"]{8,2048}(?=[\s,;\]}\"'\r\n]|\Z))"
 )
 URL_USERINFO_RE = re.compile(r"\b[a-z][a-z0-9+.-]*://[^\s/'\"@]{1,128}:([^\s/'\"@]{1,2048})@", re.IGNORECASE)
 PRIVATE_KEY_RE = re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----")

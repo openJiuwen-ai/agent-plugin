@@ -577,6 +577,14 @@ def test_escaped_secret_url_credential_quoted_yaml_keys_and_null_env(tool):
                                         "url": "https://${MCP_USER}:secretpass123@host/mcp"}]}}
     assert "mcp.plaintext_secret" in _checks(_invoke(tool, config=mixed_secret))
 
+    # Bearer ${VAR} 引用不误报，Bearer + 明文令牌仍检出。
+    bearer_env = {"mcp": {"servers": [{"name": "s1", "command": "python",
+                                       "env": {"TOKEN": "Bearer ${TOKEN}"}}]}}
+    assert "mcp.plaintext_secret" not in _checks(_invoke(tool, config=bearer_env))
+    bearer_plain = {"mcp": {"servers": [{"name": "s1", "command": "python",
+                                         "env": {"TOKEN": "Bearer abcdefgh123456"}}]}}
+    assert "mcp.plaintext_secret" in _checks(_invoke(tool, config=bearer_plain))
+
     # 超长 JWT / base64 明文凭据同样检出。
     long_jwt = {"mcp": {"servers": [{"name": "s1", "command": "python",
                                      "env": {"ACCESS_TOKEN": "eyJhbGciOiJIUzI1NiJ9." + "A" * 500 + ".sig"}}]}}
