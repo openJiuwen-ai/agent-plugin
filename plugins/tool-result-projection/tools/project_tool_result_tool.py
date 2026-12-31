@@ -47,15 +47,15 @@ CREDENTIAL_VALUE_RE = re.compile(
     re.IGNORECASE,
 )
 PURE_ALPHA_CREDENTIAL_RE = re.compile(r"^[A-Za-z]{16,}$")
-# 凭据体至少 4 位：短凭据（如 abcd / abcd1234）明文泄露风险高于误伤，
-# 因此 KV 路径不再依赖 8 字符下限，而是依靠凭据键名锚定；非凭据键不受影响。
+# 凭据体不设长度下限，并允许 @ ! $ % # & * 等符号（凭据键名本身已锚定，
+# 非凭据键不受影响）；同时排除 scheme 前缀以免重复脱敏。
 # KV 兜底：[?&\s"'`{,^ -] 前缀覆盖串首、查询串、连字符前缀与内嵌 JSON 片段（含引号前的键）。
 # 键名支持常见凭据键及其前缀/后缀扩展（如 SecretAccessKey、x-api-key、
 # authorization、proxy-authorization、x-auth-token）。
 CREDENTIAL_KV_RE = re.compile(
     r"(?i)(^|[?&\s\"'`,{-])"
     r"(?P<key>[\"']?(?:(?:[a-z0-9_-]*?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|cookie|session|authorization|auth[_-]?token)[a-z0-9_-]*)|authorization|proxy[_-]?authorization|x[_-]?auth[_-]?token|token|private[_-]?key|id[_-]?token|set[_-]?cookie)[\"']?)"
-    r"(?P<sep>\s*[:=]\s*)[\"']?(?P<cred>(?!Bearer\s|Basic\s|Token\s|ApiKey\s)[A-Za-z0-9._~+/=-]{4,})"
+    r"(?P<sep>\s*[:=]\s*)[\"']?(?P<cred>(?!Bearer\s|Basic\s|Token\s|ApiKey\s)[A-Za-z0-9._~+/=@!$%#&*?-]+)"
 )
 # 只对真正的凭据键（非 Bearer/Basic 等 scheme 前缀）执行 KV 掩码；
 # "Authorization: Bearer <cred>" 交给 CREDENTIAL_VALUE_RE 保留 scheme 处理。

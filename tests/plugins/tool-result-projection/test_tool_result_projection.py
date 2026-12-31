@@ -563,3 +563,12 @@ def test_rail_uses_zh_content_key_and_renders_chinese(rail_module):
     assert section.render("cn") == content["zh"]
     assert section.render("en") == content["en"]
     rail.uninit(agent)
+
+
+def test_kv_credential_symbols_and_short_values_are_redacted(tool):
+    text = "api_key=ab@!cd$12 authorization=abc x-auth-token=p@ss!word#99"
+    res = _invoke(tool, result=text)
+    assert res["success"] is True
+    assert "ab@!cd$12" not in res["projected"]
+    assert "p@ss!word#99" not in res["projected"]
+    assert res["redacted"] is True
