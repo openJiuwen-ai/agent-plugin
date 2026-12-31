@@ -291,10 +291,9 @@ def test_rail_injects_and_removes_section(rail_module):
     assert add_calls.count("tool_result_budget_guide") == 1
     assert "tool_result_budget_guide" in remove_calls
     assert len(sections) == 1
-    rail.uninit(agent)
-    assert "tool_result_budget_guide" not in sections
 
-    # 同一 rail 实例复用到新 agent 时，init 应清理旧 builder 并允许再次注入。
+    # 同一 rail 实例复用到新 agent 时，init 应清理旧 builder 并允许再次注入
+    # （不先调用 uninit，直接断言 init 的清理效果）。
     sections2: dict[str, object] = {}
     builder2 = Builder(sections2)
     agent2 = SimpleNamespace(system_prompt_builder=builder2)
@@ -302,10 +301,19 @@ def test_rail_injects_and_removes_section(rail_module):
     assert "tool_result_budget_guide" not in sections
     asyncio.run(rail.before_model_call(SimpleNamespace(agent=agent2)))
     assert "tool_result_budget_guide" in sections2
-    assert "tool_result_budget_guide" not in sections
     assert add_calls.count("tool_result_budget_guide") == 2
     rail.uninit(agent2)
     assert "tool_result_budget_guide" not in sections2
+
+    # 显式 uninit 也应清理当前注入的 builder。
+    sections4: dict[str, object] = {}
+    builder4 = Builder(sections4)
+    agent4 = SimpleNamespace(system_prompt_builder=builder4)
+    rail.init(agent4)
+    asyncio.run(rail.before_model_call(SimpleNamespace(agent=agent4)))
+    assert "tool_result_budget_guide" in sections4
+    rail.uninit(agent4)
+    assert "tool_result_budget_guide" not in sections4
 
     # 即使 ctx 未带 agent，也不应把提示注入到旧 agent 的 builder。
     sections3: dict[str, object] = {}
@@ -715,6 +723,19 @@ def test_embedded_json_and_repeated_kv_do_not_blow_up(tool):
     session_payload = _invoke(tool, result=json.dumps({"session": "sess123456789", "session_id": "sess123456789"}))
     assert session_payload["success"] is True
     assert all(json.loads(session_payload["projected"])[k] == "[REDACTED]" for k in ("session", "session_id"))
+
+    # Basic/Token 英文短语规避时，凭据键后仍由 KV 整体掩码，不留明文。
+    english_guard = _invoke(tool, result="api_key: Basic configuration")
+    assert english_guard["success"] is True
+    assert "configuration" not in english_guard["projected"]
+
+    # 结构化路径 authorizationHeader / cookieValue / sessionData 等前缀形态键同样脱敏。
+    prefixed_structured = _invoke(tool, result=json.dumps({
+        "authorizationHeader": "abcdefgh123456", "cookieValue": "abcdefgh123456", "sessionData": "abcdefgh123456"
+    }))
+    assert prefixed_structured["success"] is True
+    assert all(json.loads(prefixed_structured["projected"])[k] == "[REDACTED]"
+               for k in ("authorizationHeader", "cookieValue", "sessionData"))
 
     # 敏感词位于前缀的键名也要掩码，分隔符 ; ( [ | 后的凭据也要脱敏。
     prefixed = _invoke(tool, result=json.dumps({"secretValue": _DUMMY_SECRET, "passwordHash": _DUMMY_SECRET, "tokenValue": _DUMMY_SECRET}))

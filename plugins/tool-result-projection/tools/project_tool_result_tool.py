@@ -65,9 +65,9 @@ CREDENTIAL_KV_VALUE_RE = (
     r"(?:[ \t]+(?![\w-]{1,64}\s*=[\"']?|[\w-]{1,64}\s*:\s*[\"']|\{)"
     r"[A-Za-z0-9._~+/=@!$%#&*?:;,\\-]+)*"
 )
-# 仅当 scheme 后跟 >=8 位凭据体（由 CREDENTIAL_VALUE_RE 保留 scheme 处理）时才跳过
-# KV 兜底；跟随短令牌（如 "api_key: Bearer abc"）仍走 KV 整体掩码，避免漏脱敏。
-_SCHEME_REDACTED_RE = r"(?:Bearer|Basic|Token|ApiKey)\s+(?:[A-Za-z0-9._~+/=@!$%#&*?-]{4,}|\[REDACTED\])"
+# 仅在 CREDENTIAL_VALUE_RE 尚未处理 scheme 形态时，KV 兜底才接管；
+# 已脱敏的 "Bearer [REDACTED]" 由 _kv_sub 识别并跳过，避免重复掩码。
+_SCHEME_REDACTED_RE = r"(?:Bearer|Basic|Token|ApiKey)\s+\[REDACTED\]"
 CREDENTIAL_KV_RE = re.compile(
     r"(?i)(^|[?&\s\"'`,{;(\[|])"
     r"(?P<key>(?:\\?[\"'])?(?:(?:[a-z0-9_-]*?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|cookie|session|authorization|auth[_-]?token)[a-z0-9_-]*)|authorization|proxy[_-]?authorization|x[_-]?auth[_-]?token|token|private[_-]?key|id[_-]?token|set[_-]?cookie)(?:\\?[\"'])?)"
@@ -118,7 +118,8 @@ def _is_sensitive_key(key: str, extra: set[str]) -> bool:
         lowered.endswith(suffix)
         for suffix in ("_token", "_secret", "_password", "_api_key", "_authorization", "_cookie", "_key")
     ) or lowered.startswith(
-        ("secret_", "password_", "passwd_", "token_", "api_key_", "apikey_", "private_key_", "privatekey_")
+        ("secret_", "password_", "passwd_", "token_", "api_key_", "apikey_", "private_key_", "privatekey_",
+         "authorization_", "cookie_", "session_", "credential_")
     )
 
 
