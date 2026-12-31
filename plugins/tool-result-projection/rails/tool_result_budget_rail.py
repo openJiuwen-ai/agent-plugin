@@ -33,14 +33,25 @@ class ToolResultBudgetRail(DeepAgentRail):
         self._builder: Any | None = None
         self._injected: bool = False
 
+    def _builder_of(self, agent: Any) -> Any | None:
+        """Resolve a prompt builder with explicit None checks (falsy builders stay valid)."""
+        if agent is None:
+            return None
+        builder = getattr(agent, "system_prompt_builder", None)
+        if builder is None:
+            builder = getattr(agent, "prompt_builder", None)
+        return builder
+
     def init(self, agent: Any) -> None:
         self._agent = agent
-        self._builder = getattr(agent, "system_prompt_builder", None) or getattr(agent, "prompt_builder", None)
+        self._builder = self._builder_of(agent)
         # 同一 rail 实例被新 agent 复用时，重新注入提示段。
         self._injected = False
 
     def uninit(self, agent: Any) -> None:
-        builder = self._builder or getattr(agent, "system_prompt_builder", None) or getattr(agent, "prompt_builder", None)
+        builder = self._builder
+        if builder is None:
+            builder = self._builder_of(agent)
         if builder is not None and hasattr(builder, "remove_section"):
             builder.remove_section(_SECTION_NAME)
         self._builder = None
@@ -49,9 +60,11 @@ class ToolResultBudgetRail(DeepAgentRail):
 
     async def before_model_call(self, ctx: Any) -> None:
         agent = getattr(ctx, "agent", None)
-        builder = getattr(agent, "system_prompt_builder", None) or getattr(agent, "prompt_builder", None)
+        builder = self._builder_of(agent)
         if builder is None:
-            builder = self._builder or getattr(self._agent, "system_prompt_builder", None) or getattr(self._agent, "prompt_builder", None)
+            builder = self._builder
+        if builder is None:
+            builder = self._builder_of(self._agent)
         if builder is None or not hasattr(builder, "add_section"):
             return
         try:
