@@ -27,17 +27,18 @@ VALID_TRANSPORTS = {"stdio", "streamable-http", "sse", "http", "websocket"}
 # 取值允许 @ ! $ % # & * ? ~ , ; : ( ) [ ] 等口令常见符号，避免含特殊字符的明文口令漏报；
 # 长度设上界（8..128）并要求完整的凭据键名，避免 author / auth_mode / token_ttl 等合法配置误报。
 SECRET_VALUE_CHARS = r"A-Za-z0-9_\-./+=@!$%#&*?~,;:()\[\]\\\""
-SECRET_INLINE_VALUE_CHARS = r"A-Za-z0-9_\-./+=@!$%#&*?~,;:()\[\]"
+SECRET_INLINE_VALUE_CHARS = r"A-Za-z0-9_\-./+=@!$%#&*?~,;:()\[\]\\\""
+SECRET_BARE_VALUE_CHARS = r"A-Za-z0-9_\-./+=@!$%#&*?~,;:()"
 # JSON 字符串可能带 \" 与 \\ 转义；先做有界反转义再按统一键值检测。
 SECRET_KV_RE = re.compile(r'"(?P<key>[A-Za-z0-9_.\-]{1,128})"\s*:\s*"(?P<val>(?:\\.|[^"\\]){0,256})"')
 SECRET_VALUE_RE = re.compile(r"(?!\$\{)[" + SECRET_VALUE_CHARS + r"]{8,128}\Z")
 BEARER_RE = re.compile(r"\bBearer\s+[A-Za-z0-9._~+/=-]{8,128}", re.IGNORECASE)
 INLINE_SECRET_RE = re.compile(
     r"(?i)(?:^|[?&\s\"'`,{])"
-    r"(?P<key>[A-Za-z0-9_-]{0,32}(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|authorization|auth[_-]?token|token|private[_-]?key))"
+    r"(?P<key>(?:[A-Za-z0-9]{0,32}[_-])?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|authorization|auth[_-]?token|token|private[_-]?key|cookie|session))"
     r"['\"]?\s*[:=]\s*"
     r"(?:(?P<q>['\"])(?!\$\{)(?:\\.|(?!(?P=q))[" + SECRET_INLINE_VALUE_CHARS + r"]){8,128}(?P=q)"
-    r"|(?!\$\{)[" + SECRET_INLINE_VALUE_CHARS + r"]{8,128})"
+    r"|(?!\$\{)[" + SECRET_BARE_VALUE_CHARS + r"]{8,128}(?=[\s,;\]}\r\n]|\Z))"
 )
 URL_CREDENTIAL_RE = re.compile(r"\b[a-z][a-z0-9+.-]*://[^\s/'\"@]{1,128}:[^\s/'\"@]{1,128}@")
 PRIVATE_KEY_RE = re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----")
@@ -45,7 +46,7 @@ AWS_KEY_RE = re.compile(r"\bAKIA[0-9A-Z]{16}\b")
 GITHUB_TOKEN_RE = re.compile(r"\bgh[pousr]_[A-Za-z0-9]{30,64}\b")
 # 正则关键字锚点：先线性扫描这些字面量是否存在，再运行结构化凭据检查，
 # 保证几乎不含凭据候选的长配置可在 O(n) 内跳过正则回溯。
-SECRET_KEYWORDS = ("api", "secret", "token", "password", "passwd", "authorization", "auth", "credential", "private_key", "key", "akia", "ghp", "gho", "ghu", "ghs", "ghr", "bearer")
+SECRET_KEYWORDS = ("api", "secret", "token", "password", "passwd", "authorization", "auth", "credential", "private_key", "key", "cookie", "session", "akia", "ghp", "gho", "ghu", "ghs", "ghr", "bearer", "://")
 ENV_REF_RE = re.compile(r"^\$\{[A-Za-z_][A-Za-z0-9_]*\}$")
 _SECRET_KEY_EXACT = frozenset({
     "api_key", "apikey", "api_secret", "api_token", "access_key", "access_token",

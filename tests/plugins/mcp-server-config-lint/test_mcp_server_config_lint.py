@@ -537,6 +537,10 @@ def test_escaped_secret_url_credential_quoted_yaml_keys_and_null_env(tool):
                                           "env": {"NOTE": 'a "quoted" note with \\ backslash'}}]}}
     assert "mcp.plaintext_secret" not in _checks(_invoke(tool, config=benign_escaped))
 
+    cookie_cfg = {"mcp": {"servers": [{"name": "s1", "command": "python",
+                                       "env": {"COOKIE": "sessionid=abcdefgh123456"}}]}}
+    assert "mcp.plaintext_secret" in _checks(_invoke(tool, config=cookie_cfg))
+
     url_cfg = {"mcp": {"servers": [{"name": "s1", "transport": "streamable-http",
                                     "url": "https://user:secretpass123@host/mcp"}]}}
     res2 = _invoke(tool, config=url_cfg)
