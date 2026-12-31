@@ -58,9 +58,6 @@ class ToolResultBudgetRail(DeepAgentRail):
         self._injected = False
 
     def uninit(self, agent: Any) -> None:
-        builder = self._builder_of(agent)
-        if builder is None:
-            builder = self._builder
         self._cleanup_builders()
         self._builder = None
         self._agent = None

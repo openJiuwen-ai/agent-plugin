@@ -699,10 +699,21 @@ def test_embedded_json_and_repeated_kv_do_not_blow_up(tool):
     assert short_scheme["success"] is True
     assert "abc" not in short_scheme["projected"]
 
-    # 纯文本路径也遵守调用方自定义敏感键。
-    custom_text = _invoke(tool, result="log: tenant_cred=abcDEF123456", sensitive_keys=["tenant_cred"])
-    assert custom_text["success"] is True
-    assert "abcDEF123456" not in custom_text["projected"]
+    # 纯文本路径也遵守调用方自定义敏感键（key=value 与 key: value）。
+    for text in ("log: tenant_cred=abcDEF123456", "log: tenant_cred: abcDEF123456"):
+        custom_text = _invoke(tool, result=text, sensitive_keys=["tenant_cred"])
+        assert custom_text["success"] is True
+        assert "abcDEF123456" not in custom_text["projected"]
+        assert custom_text["stats"]["redacted_values"] >= 1
+
+    # 敏感词位于前缀的键名也要掩码，分隔符 ; ( [ | 后的凭据也要脱敏。
+    prefixed = _invoke(tool, result=json.dumps({"secretValue": _DUMMY_SECRET, "passwordHash": _DUMMY_SECRET, "tokenValue": _DUMMY_SECRET}))
+    assert prefixed["success"] is True
+    assert all(json.loads(prefixed["projected"])[k] == "[REDACTED]" for k in ("secretValue", "passwordHash", "tokenValue"))
+    delimited = _invoke(tool, result='meta;api_key="tok;en2026" | token=abcdefgh1234')
+    assert delimited["success"] is True
+    assert "tok;en2026" not in delimited["projected"]
+    assert "abcdefgh1234" not in delimited["projected"]
 
     short_bare = _invoke(tool, result="Bearer abc123")
     assert short_bare["success"] is True

@@ -39,6 +39,6 @@ tool-result-projection/
 
 ## 验收标准
 
-- 内置凭据键（含 camelCase 及 `authorization` / `proxy-authorization` / `x-auth-token` 等前缀后缀形态）与自定义 `sensitive_keys` 的值掩码为 `[REDACTED]`；文本路径对 `Bearer`/`Basic`/`Token`/`ApiKey` 凭据体及带凭据键名的 KV 值做有界正则脱敏。脱敏基于已知键名与凭据形态，投影结果仍需人工核查后再入模。
+- 内置凭据键（含 camelCase 及 `authorization` / `proxy-authorization` / `x-auth-token` 等前缀后缀形态，以及 `secretValue` / `passwordHash` / `tokenValue` 等前缀形态）与自定义 `sensitive_keys` 的值掩码为 `[REDACTED]`；文本路径对 `Bearer`/`Basic`/`Token`/`ApiKey` 凭据体及带凭据键名的 KV 值做有界正则脱敏，自定义 `sensitive_keys` 在纯文本路径按 `key=value` / `key: value` 形式生效。脱敏基于已知键名与凭据形态，投影结果仍需人工核查后再入模。
 - 裁剪后 `projected` 不超预算，`truncated=true` 时 `stats` 如实给出被裁数量。
 - 官方 `scripts/validate.py --only tool-result-projection --require-hot-load` 与 `scripts/catalog.py --check` 均通过。

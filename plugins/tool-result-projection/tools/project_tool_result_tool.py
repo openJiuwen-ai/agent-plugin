@@ -65,7 +65,7 @@ CREDENTIAL_KV_VALUE_RE = (
 # KV 兜底；跟随短令牌（如 "api_key: Bearer abc"）仍走 KV 整体掩码，避免漏脱敏。
 _SCHEME_REDACTED_RE = r"(?:Bearer|Basic|Token|ApiKey)\s+(?:[A-Za-z0-9._~+/=@!$%#&*?-]{4,}|\[REDACTED\])"
 CREDENTIAL_KV_RE = re.compile(
-    r"(?i)(^|[?&\s\"'`,{-])"
+    r"(?i)(^|[?&\s\"'`,{;(\[|])"
     r"(?P<key>(?:\\?[\"'])?(?:(?:[a-z0-9_-]*?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|cookie|session|authorization|auth[_-]?token)[a-z0-9_-]*)|authorization|proxy[_-]?authorization|x[_-]?auth[_-]?token|token|private[_-]?key|id[_-]?token|set[_-]?cookie)(?:\\?[\"'])?)"
     r"(?P<sep>\\?[\"']?\s*[:=]\s*)"
     r"(?:(?P<q>\\?[\"'])(?!(?:Bearer|Basic|Token|ApiKey)\s|\$\{)(?>(?:\\.|(?!(?P=q))[^\r\n])){1,256}(?P<close>(?P=q))"
@@ -113,6 +113,8 @@ def _is_sensitive_key(key: str, extra: set[str]) -> bool:
     return lowered in DEFAULT_SENSITIVE_KEYS or lowered in ("apikey", "secretkey") or any(
         lowered.endswith(suffix)
         for suffix in ("_token", "_secret", "_password", "_api_key", "_authorization", "_cookie", "_key")
+    ) or lowered.startswith(
+        ("secret_", "password_", "passwd_", "token_", "api_key_", "apikey_", "private_key_", "privatekey_")
     )
 
 
@@ -213,7 +215,7 @@ def _redact_string(
         escaped = "|".join(re.escape(k) for k in sorted(sensitive_keys, key=len, reverse=True) if k)
         if escaped:
             custom_kv_re = re.compile(
-                r"(?i)(^|[?&\s\"'`,{-])"
+                r"(?i)(^|[?&\s\"'`,{;(\[|])"
                 r"(?P<key>(?:\\?[\"'])?(?:" + escaped + r")(?:\\?[\"'])?)"
                 r"(?P<sep>\\?[\"']?\s*[:=]\s*)"
                 r"(?:(?P<q>\\?[\"'])(?!(?:Bearer|Basic|Token|ApiKey)\s|\$\{)(?>(?:\\.|(?!(?P=q))[^\r\n])){1,256}(?P<close>(?P=q))"
