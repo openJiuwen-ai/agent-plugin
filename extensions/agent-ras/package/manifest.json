@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "package_type": "extension",
+  "package": {"id": "agent-ras", "domain": "agentserver", "version": "1.0.2"},
+  "display": {
+    "name": {"zh": "文本循环检测", "en": "Agent RAS"},
+    "description": {"zh": "检测长回复中的循环并建议恢复", "en": "Detect repeated generation and suggest recovery"}
+  },
+  "extensions": [{"id": "main", "runtime": "backend", "module": "extension.py"}]
+}
