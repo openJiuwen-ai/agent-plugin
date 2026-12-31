@@ -18,7 +18,7 @@ MAX_TITLE_CHARS = 120
 MAX_ITEMS_PER_SECTION = 50
 MAX_TOPIC_CHARS = 80
 
-_TOPIC_RE = re.compile(r"^(?:#+\s*|议题[：:]\s*|主题[：:]\s*|topic[：:]\s*)", re.I)
+_TOPIC_RE = re.compile(r"^(?:#+\s*|(?:议题|主题|topic)[：:]\s*)+", re.I)
 _DECISION_RE = re.compile(
     r"(?:确定|决议|决定|已定|达成一致|一致通过|评审通过|通过决议|"
     r"\bconfirmed\b|\bdecided\b|\bagree(?:d)?\s+to\b|\bresolved\b)",
@@ -39,8 +39,12 @@ _DECISION_PROVISIONAL = re.compile(
     r"\b(?:undecided|pending|tbd|to\s+be\s+confirmed)\b|[?？]\s*$",
     re.I,
 )
+# Narrow post-keyword negation: "决定未通过" / "确定未获批准" / "已定方案未通过评审"
+# are rejected decisions, while "确定未通过评审的模块已返工" keeps its positive
+# meaning (its 通过 modifies a later clause, and no approval verb follows).
 _DECISION_POST_NEG_RE = re.compile(
     r"(?:决议|决定|提案|方案|结论)\s*(?:未|没有|未能|不)\s*(?:通过|获通过|获批|批准|获批准)"
+    r"|确定\s*(?:未|没有|未能|不)\s*(?:获通过|获批|批准|获批准)"
 )
 # English placeholder clauses after an owner label ("to be assigned", "TBD")
 # must never become a fabricated owner name.

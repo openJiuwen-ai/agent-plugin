@@ -299,6 +299,57 @@ def test_owner_with_sentence_period_not_polluted(tool_module):
     assert res["items"]["actions"][0]["owner"] == "bob"
 
 
+def test_negated_decision_post_keyword_variants(tool_module):
+    notes = (
+        "决定未通过\n"
+        "确定未获批准\n"
+        "已定方案未通过评审\n"
+        "决议未通过\n"
+        "决议未获批准\n"
+        "确定未通过评审的模块已返工\n"
+        "评审已确定采用方案 A\n"
+    )
+    res = _invoke(tool_module, {"notes": notes})
+    assert res["success"] is True
+    assert [d["line"] for d in res["items"]["decisions"]] == [6, 7]
+
+
+def test_topic_prefix_matches_content_not_bullet_line(tool_module):
+    notes = (
+        "- 议题：性能优化\n"
+        "## 议题：容量规划\n"
+        "1. 议题：安全加固\n"
+        "议题：\n"
+    )
+    res = _invoke(tool_module, {"notes": notes})
+    assert res["success"] is True
+    assert [t["text"] for t in res["items"]["topics"]] == [
+        "性能优化", "容量规划", "安全加固"
+    ]
+    assert [t["line"] for t in res["items"]["topics"]] == [1, 2, 3]
+    assert res["counts"]["other_lines"] == 1
+
+
+def test_decimal_numbered_lines_keep_leading_number(tool_module):
+    notes = "10.15 版本评审\n1.15 发布例会\n"
+    res = _invoke(tool_module, {"notes": notes})
+    assert res["success"] is True
+    assert res["counts"]["other_lines"] == 2
+    assert "15 版本评审" not in res["markdown"]
+    assert "15 发布例会" not in res["markdown"]
+
+
+def test_truncation_and_unclassified_counts_are_disjoint(tool_module):
+    notes = "\n".join(f"TODO: 任务 {i}" for i in range(5)) + "\n随便聊了聊天气\n"
+    res = _invoke(tool_module, {"notes": notes, "max_items": 2})
+    assert res["success"] is True
+    assert res["counts"] == {
+        "topics": 0, "decisions": 0, "actions": 2,
+        "other_lines": 1, "truncated_lines": 3,
+    }
+    assert "未进入三段的行数：1；因单类上限截断：3" in res["markdown"]
+
+
 def test_stream_yields_same_result(tool_module):
     tool = tool_module.DigestMeetingNotesTool()
 
