@@ -1,0 +1,70 @@
+{
+  "version": "1.0.0",
+  "package_type": "plugin",
+  "id": "plugin-contract-lint",
+  "name": "插件契约预检",
+  "description": "对调用方提供的插件清单与文件映射做发布前契约预检，找出声明路径缺失、字段漂移、重复键、BOM 与 ToolCard Schema 缺陷。",
+  "display_name": {
+    "en": "Plugin Contract Lint",
+    "zh": "插件契约预检"
+  },
+  "display_description": {
+    "en": "Preflight manifest, declared file paths, i18n fields, duplicate keys, BOM and ToolCard schema from a caller-supplied file map.",
+    "zh": "按调用方提供的清单与文件映射预检声明路径、双语字段、重复键、BOM 与 ToolCard Schema。"
+  },
+  "category": "Engineering",
+  "source": "local",
+  "avatar": "",
+  "default_init_input": {
+    "en": "Lint this plugin manifest and file map before publishing: check declaration paths, i18n fields, duplicate keys and ToolCard schema.",
+    "zh": "发布前帮我预检这份插件清单与文件映射：核对声明路径、双语字段、重复键和 ToolCard Schema。"
+  },
+  "tags": [
+    {
+      "en": "Plugin Spec",
+      "zh": "插件规范"
+    },
+    {
+      "en": "Manifest",
+      "zh": "清单"
+    },
+    {
+      "en": "Pre-Publish",
+      "zh": "发布前检查"
+    }
+  ],
+  "quick_inputs": [
+    {
+      "en": "Lint this plugin manifest and file map before publishing: check declaration paths, i18n fields, duplicate keys and ToolCard schema.",
+      "zh": "发布前帮我预检这份插件清单与文件映射：核对声明路径、双语字段、重复键和 ToolCard Schema。"
+    },
+    {
+      "en": "Find missing declared skill/tool/rail files and duplicate JSON keys in my plugin package.",
+      "zh": "找出插件包里缺失的 skill/tool/rail 声明文件和重复 JSON 键。"
+    },
+    {
+      "en": "Check whether default_init_input matches quick_inputs[0] verbatim and all display fields are bilingual.",
+      "zh": "检查 default_init_input 是否与 quick_inputs[0] 逐字一致、展示字段是否全部双语。"
+    }
+  ],
+  "skills": [
+    {
+      "dir": "./skills/plugin-contract-doctor",
+      "mode": "all"
+    }
+  ],
+  "tools": [
+    {
+      "file": "tools/lint_plugin_contract_tool.py",
+      "class": "LintPluginContractTool",
+      "display_name": {
+        "en": "Lint Plugin Contract Tool",
+        "zh": "插件契约预检工具"
+      },
+      "display_description": {
+        "en": "Validates a caller-supplied plugin file map against the official plugin-spec: manifest fields, declared paths, frontmatter, duplicate keys and ToolCard schema.",
+        "zh": "按官方 plugin-spec 校验调用方提供的插件文件映射：清单字段、声明路径、frontmatter、重复键与 ToolCard Schema。"
+      }
+    }
+  ]
+}

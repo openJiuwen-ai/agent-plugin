@@ -111,6 +111,43 @@
       "path": "plugins/image-ocr"
     },
     {
+      "id": "plugin-contract-lint",
+      "version": "1.0.0",
+      "display_name": {
+        "en": "Plugin Contract Lint",
+        "zh": "插件契约预检"
+      },
+      "display_description": {
+        "en": "Preflight manifest, declared file paths, i18n fields, duplicate keys, BOM and ToolCard schema from a caller-supplied file map.",
+        "zh": "按调用方提供的清单与文件映射预检声明路径、双语字段、重复键、BOM 与 ToolCard Schema。"
+      },
+      "category": "Engineering",
+      "tags": [
+        {
+          "en": "Plugin Spec",
+          "zh": "插件规范"
+        },
+        {
+          "en": "Manifest",
+          "zh": "清单"
+        },
+        {
+          "en": "Pre-Publish",
+          "zh": "发布前检查"
+        }
+      ],
+      "capabilities": {
+        "skills": [
+          "plugin-contract-doctor"
+        ],
+        "tools": [
+          "LintPluginContractTool"
+        ],
+        "rails": []
+      },
+      "path": "plugins/plugin-contract-lint"
+    },
+    {
       "id": "web-to-markdown",
       "version": "1.0.0",
       "display_name": {
