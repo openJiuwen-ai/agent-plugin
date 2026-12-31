@@ -360,3 +360,87 @@ def test_yaml_three_level_nested_mapping_is_preserved(tool):
         "      transport: sse\n"
     )
     assert "yaml.duplicate_key" in _checks(_invoke(tool, config=dup))
+
+
+def test_yaml_empty_servers_with_sibling_key_reports_servers_null(tool):
+    """'servers:' followed by a same-indent sibling key must be None, not a nested map."""
+    for yaml_text in (
+        "mcp:\n  servers:\n  transport: stdio\n",
+        "mcp:\n  servers:\n  name: sibling\n  transport: stdio\n",
+    ):
+        res = _invoke(tool, config=yaml_text)
+        assert res["success"] is False, res
+        assert "mcp.servers_null" in _checks(res)
+        assert "yaml.syntax" not in _checks(res)
+
+
+def test_yaml_first_sequence_key_depth_and_map_item_sibling_isolation(tool):
+    """First '- key: value' key and same-column sibling keys must be tracked accurately."""
+    dup_first_key = (
+        "mcp:\n"
+        "  servers:\n"
+        "    - name: s1\n"
+        "      transport: stdio\n"
+        "      command: python\n"
+        "      name: s2\n"
+    )
+    res = _invoke(tool, config=dup_first_key)
+    assert "yaml.duplicate_key" in _checks(res)
+
+    dup_body_key = (
+        "mcp:\n"
+        "  servers:\n"
+        "    - name: s1\n"
+        "      transport: stdio\n"
+        "      command: python\n"
+        "      command: node\n"
+    )
+    res2 = _invoke(tool, config=dup_body_key)
+    assert "yaml.duplicate_key" in _checks(res2)
+    assert "mcp.missing_command" not in _checks(res2)
+
+
+def test_yaml_doubled_quotes_allow_trailing_comment_stripping(tool):
+    """YAML doubled quotes inside a scalar must not hide the trailing '#' comment."""
+    mod = _load()
+    assert mod._strip_inline_comment('command: "it''s fine" # trailing comment') == 'command: "it''s fine"'
+    assert mod._strip_inline_comment("command: 'it''s ok' # trailing comment") == "command: 'it''s ok'"
+    assert mod._strip_inline_comment('command: "a # b" # trailing comment') == 'command: "a # b"'
+
+    yaml_text = (
+        "mcp:\n"
+        "  servers:\n"
+        "    - name: s1\n"
+        "      transport: stdio\n"
+        "      command: \"it''s fine\" # trailing comment\n"
+    )
+    res = _invoke(tool, config=yaml_text)
+    assert res["success"] is True, res
+    assert res["server_count"] == 1
+
+
+def test_result_truncation_at_max_findings(tool):
+    """MAX_FINDINGS truncation must prioritize errors, set truncated and force success=false."""
+    mod = _load()
+    assert mod.MAX_FINDINGS == 500
+    findings = [
+        {"severity": "warning" if i % 2 else "error", "check": "mcp.test", "line": i, "message": f"f{i}"}
+        for i in range(mod.MAX_FINDINGS + 26)
+    ]
+    res = mod._result(list(findings), server_count=1)
+    assert res["truncated"] is True
+    assert res["success"] is False
+    assert res["total_findings"] == mod.MAX_FINDINGS + 26
+    assert len(res["errors"]) + len(res["warnings"]) == mod.MAX_FINDINGS
+    assert res["error_count"] + res["warning_count"] == mod.MAX_FINDINGS
+    # 所有 error（263 条）优先保留，其余额度给 warning。
+    assert res["error_count"] == 263
+    assert res["warning_count"] == mod.MAX_FINDINGS - 263
+    assert all(f["severity"] == "error" for f in res["errors"])
+    assert all(f["severity"] == "warning" for f in res["warnings"])
+
+    # 全 warning 也能被截断并强制 success=false。
+    warnings_only = mod._result([{"severity": "warning", "check": "mcp.test", "message": "w"}] * (mod.MAX_FINDINGS + 5))
+    assert warnings_only["truncated"] is True
+    assert warnings_only["success"] is False
+    assert len(warnings_only["warnings"]) == mod.MAX_FINDINGS

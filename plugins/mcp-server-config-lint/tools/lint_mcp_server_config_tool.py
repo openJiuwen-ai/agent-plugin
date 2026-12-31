@@ -47,27 +47,39 @@ def _contains_plaintext_secret(serialized: str) -> bool:
 
 
 def _strip_inline_comment(text: str) -> str:
-    """Strip a YAML trailing comment while preserving '#' inside quoted values."""
+    """Strip a YAML trailing comment while preserving '#' inside quoted values.
+
+    YAML doubles the quote character to escape it inside a quoted scalar, so the
+    doubled quote must be consumed as a pair rather than closing and reopening
+    the quote (which previously left the quote open and hid trailing comments).
+    """
     quote = ""
     escaped = False
-    for idx, ch in enumerate(text):
+    idx = 0
+    while idx < len(text):
+        ch = text[idx]
         if escaped:
             escaped = False
+            idx += 1
             continue
         if quote and ch == "\\" and quote == '"':
             escaped = True
+            idx += 1
             continue
         if quote:
             if ch == quote:
-                # YAML doubles the quote character to escape it.
                 if idx + 1 < len(text) and text[idx + 1] == quote:
+                    # Consume the escaped doubled quote character as a pair.
+                    idx += 2
                     continue
                 quote = ""
+            idx += 1
             continue
         if ch in ("'", '"'):
             quote = ch
         elif ch == "#" and (idx == 0 or text[idx - 1].isspace()):
             return text[:idx].rstrip()
+        idx += 1
     return text.rstrip()
 
 
@@ -79,8 +91,9 @@ def _parse_simple_yaml(text: str, findings: list[dict[str, Any]]) -> Any:
       mapping sit strictly deeper than ``indent``.
     - ``"list"``: ``indent`` is the column of ``- `` markers.
     - ``"map_item"``: ``indent`` is the column of the ``- `` marker that
-      started the ``- key: ...`` item; keys deeper than that column (or at
-      the same column for a ``key:`` line) belong to the item.
+      started the ``- key: ...`` item; only keys strictly deeper than that
+      column belong to the item, so same-column sibling keys and same-column
+      ``- `` items close the item frame.
     """
     lines = [(i + 1, raw.rstrip("\r")) for i, raw in enumerate(text.splitlines())]
     entries = []
@@ -93,7 +106,6 @@ def _parse_simple_yaml(text: str, findings: list[dict[str, Any]]) -> Any:
 
     root: dict[str, Any] = {}
     stack: list[tuple[int, Any, str]] = [(-1, root, "map")]
-    seen_by_node: dict[int, set[str]] = {id(root): set()}
     key_depths: dict[int, dict[str, int]] = {id(root): {}}
 
     def _attach(indent: int, is_seq_item: bool) -> None:
@@ -104,10 +116,11 @@ def _parse_simple_yaml(text: str, findings: list[dict[str, Any]]) -> Any:
                 if is_seq_item and indent >= top_indent:
                     return
             elif kind == "map_item":
-                # Keys of a "- key: ..." item sit at the item's own column;
-                # a shallower line ends that item (and its parent list).
-                # A same-indent "- " is allowed (PyYAML-valid unindented list).
-                if indent > top_indent or (not is_seq_item and indent == top_indent):
+                # Keys of a "- key: ..." item sit strictly deeper than the
+                # "- " marker column. A same-column "- " item closes the item
+                # so the parent list frame receives the next item; a same-column
+                # "key:" line also closes it instead of being absorbed.
+                if indent > top_indent:
                     return
             elif kind == "map":
                 # A nested mapping's keys are strictly deeper than its parent
@@ -134,8 +147,7 @@ def _parse_simple_yaml(text: str, findings: list[dict[str, Any]]) -> Any:
             if is_map:
                 key = _p.strip()
                 item: Any = {key: _scalar(_tail.strip())}
-                seen_by_node[id(item)] = {key}
-                key_depths[id(item)] = {key: indent}
+                key_depths.setdefault(id(item), {})[key] = indent + 2
                 parent.append(item)
                 stack.append((indent, item, "map_item"))
             else:
@@ -144,13 +156,11 @@ def _parse_simple_yaml(text: str, findings: list[dict[str, Any]]) -> Any:
         if not isinstance(parent, dict):
             findings.append({"severity": "error", "check": "yaml.syntax", "line": lineno, "message": "映射键出现在非映射节点下"})
             continue
-        seen = seen_by_node.setdefault(id(parent), set())
         depths = key_depths.setdefault(id(parent), {})
         if content.endswith(":"):
             key = content[:-1].strip()
             if depths.get(key) == indent:
                 findings.append({"severity": "error", "check": "yaml.duplicate_key", "line": lineno, "message": f"重复 YAML 键 {key!r}"})
-            seen.add(key)
             depths[key] = indent
             child: Any = None
             kind = "map"
@@ -158,7 +168,7 @@ def _parse_simple_yaml(text: str, findings: list[dict[str, Any]]) -> Any:
                 nxt_indent, nxt_content = entries[pos + 1][1], entries[pos + 1][2]
                 if nxt_content.startswith("- ") and nxt_indent >= indent:
                     child, kind = [], "list"
-                elif nxt_indent >= indent and not nxt_content.startswith("- "):
+                elif nxt_indent > indent and not nxt_content.startswith("- "):
                     child, kind = {}, "map"
             parent[key] = child
             if child is not None:
@@ -171,7 +181,6 @@ def _parse_simple_yaml(text: str, findings: list[dict[str, Any]]) -> Any:
             key = key.strip()
             if depths.get(key) == indent:
                 findings.append({"severity": "error", "check": "yaml.duplicate_key", "line": lineno, "message": f"重复 YAML 键 {key!r}"})
-            seen.add(key)
             depths[key] = indent
             parent[key] = _scalar(raw_val.strip())
         else:
