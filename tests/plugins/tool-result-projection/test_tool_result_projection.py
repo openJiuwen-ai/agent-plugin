@@ -270,14 +270,17 @@ def test_rail_injects_and_removes_section(rail_module):
     remove_calls: list[str] = []
 
     class Builder:
+        def __init__(self, store=None):
+            self.store = sections if store is None else store
+
         def add_section(self, section):
             assert isinstance(section, PromptSection)
             add_calls.append(section.name)
-            sections[section.name] = section
+            self.store[section.name] = section
 
         def remove_section(self, name):
             remove_calls.append(name)
-            sections.pop(name, None)
+            self.store.pop(name, None)
 
     agent = SimpleNamespace(system_prompt_builder=Builder())
     rail.init(agent)
@@ -291,19 +294,26 @@ def test_rail_injects_and_removes_section(rail_module):
     rail.uninit(agent)
     assert "tool_result_budget_guide" not in sections
 
-    # 同一 rail 实例复用到新 agent 时，init 应允许再次注入且优先使用 ctx.agent 的 builder。
-    agent2 = SimpleNamespace(system_prompt_builder=Builder())
+    # 同一 rail 实例复用到新 agent 时，init 应清理旧 builder 并允许再次注入。
+    sections2: dict[str, object] = {}
+    builder2 = Builder(sections2)
+    agent2 = SimpleNamespace(system_prompt_builder=builder2)
     rail.init(agent2)
     asyncio.run(rail.before_model_call(SimpleNamespace(agent=agent2)))
-    assert "tool_result_budget_guide" in sections
+    assert "tool_result_budget_guide" in sections2
+    assert "tool_result_budget_guide" not in sections
     assert add_calls.count("tool_result_budget_guide") == 2
     rail.uninit(agent2)
+    assert "tool_result_budget_guide" not in sections2
 
     # 即使 ctx 未带 agent，也不应把提示注入到旧 agent 的 builder。
-    agent3 = SimpleNamespace(system_prompt_builder=Builder())
+    sections3: dict[str, object] = {}
+    builder3 = Builder(sections3)
+    agent3 = SimpleNamespace(system_prompt_builder=builder3)
     rail.init(agent3)
     asyncio.run(rail.before_model_call(SimpleNamespace()))
-    assert rail._builder is agent3.system_prompt_builder
+    assert rail._builder is builder3
+    assert "tool_result_budget_guide" in sections3
     rail.uninit(agent3)
 
 
@@ -688,6 +698,11 @@ def test_embedded_json_and_repeated_kv_do_not_blow_up(tool):
     short_scheme = _invoke(tool, result="api_key: Bearer abc")
     assert short_scheme["success"] is True
     assert "abc" not in short_scheme["projected"]
+
+    # 裸 scheme 前缀 + 短凭据体（<8 位）同样掩码。
+    short_bare = _invoke(tool, result="Bearer abc123")
+    assert short_bare["success"] is True
+    assert "abc123" not in short_bare["projected"]
 
     escaped_fragment = r'log: {\"password\": \"p@ss word:2026\"}'
     res5 = _invoke(tool, result=escaped_fragment)

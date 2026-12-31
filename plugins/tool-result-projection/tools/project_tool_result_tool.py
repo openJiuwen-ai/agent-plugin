@@ -43,7 +43,7 @@ SAFE_TOKEN_KEY_PARTS = ("max_tokens", "token_count", "tokenizer", "token_budget"
 # 凭据体（如 Bearer/Token/ApiKey 后跟的长字母 token）单独判定，避免
 # "Basic configuration" / "Token budget" 等普通英文误伤。
 CREDENTIAL_VALUE_RE = re.compile(
-    r"\b(?P<scheme>Bearer|Basic|Token|ApiKey)\s+[\"']?(?P<cred>[A-Za-z0-9._~+/=@!$%#&*?-]{8,})[\"']?",
+    r"\b(?P<scheme>Bearer|Basic|Token|ApiKey)\s+[\"']?(?P<cred>[A-Za-z0-9._~+/=@!$%#&*?-]{4,})[\"']?",
     re.IGNORECASE,
 )
 PURE_ALPHA_CREDENTIAL_RE = re.compile(r"^[A-Za-z]{16,}$")
@@ -63,7 +63,7 @@ CREDENTIAL_KV_VALUE_RE = (
 )
 # 仅当 scheme 后跟 >=8 位凭据体（由 CREDENTIAL_VALUE_RE 保留 scheme 处理）时才跳过
 # KV 兜底；跟随短令牌（如 "api_key: Bearer abc"）仍走 KV 整体掩码，避免漏脱敏。
-_SCHEME_REDACTED_RE = r"(?:Bearer|Basic|Token|ApiKey)\s+(?:[A-Za-z0-9._~+/=@!$%#&*?-]{8,}|\[REDACTED\])"
+_SCHEME_REDACTED_RE = r"(?:Bearer|Basic|Token|ApiKey)\s+(?:[A-Za-z0-9._~+/=@!$%#&*?-]{4,}|\[REDACTED\])"
 CREDENTIAL_KV_RE = re.compile(
     r"(?i)(^|[?&\s\"'`,{-])"
     r"(?P<key>(?:\\?[\"'])?(?:(?:[a-z0-9_-]*?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|cookie|session|authorization|auth[_-]?token)[a-z0-9_-]*)|authorization|proxy[_-]?authorization|x[_-]?auth[_-]?token|token|private[_-]?key|id[_-]?token|set[_-]?cookie)(?:\\?[\"'])?)"
@@ -160,9 +160,9 @@ def _redact_string(
         if scheme == "basic" and _is_basic_credential(cred):
             stats["redacted_values"] += 1
             return f"{match.group('scheme')} {REDACTED}"
-        # Bearer / ApiKey 并非常见英文前导词：凭据体长度 >= 8 即掩码，
-        # 覆盖含 '-' / '.' 分隔的纯字母令牌；Basic / Token 保留英文短语规避。
-        if scheme in ("bearer", "apikey") and len(cred) >= 8:
+        # Bearer / ApiKey 并非常见英文前导词：凭据体长度 >= 4 即掩码，
+        # 覆盖含 '-' / '.' 分隔的纯字母令牌和短令牌；Basic / Token 保留英文短语规避。
+        if scheme in ("bearer", "apikey") and len(cred) >= 4:
             stats["redacted_values"] += 1
             return f"{match.group('scheme')} {REDACTED}"
         if not (any(ch.isdigit() or ch in "_~+/=@!$%#&*?" for ch in cred) or PURE_ALPHA_CREDENTIAL_RE.match(cred)):

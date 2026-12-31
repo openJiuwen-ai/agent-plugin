@@ -43,6 +43,10 @@ class ToolResultBudgetRail(DeepAgentRail):
         return builder
 
     def init(self, agent: Any) -> None:
+        old_builder = self._builder
+        if old_builder is not None and old_builder is not self._builder_of(agent) and hasattr(old_builder, "remove_section"):
+            # 同一 rail 实例重绑定到新 agent 时，先清理旧 builder 上已注入的提示段。
+            old_builder.remove_section(_SECTION_NAME)
         self._agent = agent
         self._builder = self._builder_of(agent)
         # 同一 rail 实例被新 agent 复用时，重新注入提示段。
