@@ -243,6 +243,21 @@ def test_nul_byte_in_declared_python_degrades(tool):
     assert "python.syntax" in _checks(res)
 
 
+def test_agent_card_suggestion_does_not_point_to_forbidden_field(tool):
+    """agentCard is forbidden in plugin-spec §1.3; fix guidance must not recommend agent_card."""
+    files = _good_bundle()
+    m = json.loads(files["demo-plugin/manifest.json"])
+    m["agentCard"] = {"name": "old"}
+    files["demo-plugin/manifest.json"] = json.dumps(m, ensure_ascii=False)
+    res = _invoke(tool, plugin_id="demo-plugin", files=files)
+    assert res["success"] is False
+    assert "manifest.legacy_camel" in _checks(res)
+    legacy_msgs = [e["message"] for e in res["errors"] if e["check"] == "manifest.legacy_camel"]
+    assert any("agentCard" in msg for msg in legacy_msgs)
+    assert all("agent_card" not in msg for msg in legacy_msgs)
+    assert all("应改为" not in msg for msg in legacy_msgs)
+
+
 def test_stream_yields_one_result(tool):
     async def _run():
         return [x async for x in tool.stream({"plugin_id": "demo-plugin", "files": _good_bundle()})]

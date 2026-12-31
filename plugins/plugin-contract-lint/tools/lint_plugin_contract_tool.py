@@ -20,13 +20,15 @@ SEMVER_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
 CATEGORIES = {"Design", "Engineering", "Life", "IndustryConsultant", "Others"}
 LEGACY_CAMEL_KEYS = {
     "packageType": "package_type",
-    "agentCard": "agent_card",
     "displayName": "display_name",
     "displayDescription": "display_description",
     "defaultInitInput": "default_init_input",
     "defaultInitPrompt": "default_init_input",
     "quickInputs": "quick_inputs",
 }
+# agentCard 也是旧式驼峰键，但规范只允许删除（插件是能力包，不是人设），
+# 不能给出「改为 agent_card」这种违反 plugin-spec.md §1.3 的建议。
+LEGACY_FORBIDDEN_CAMEL_KEYS = ("agentCard",)
 FORBIDDEN_ROOT_KEYS = ("persona", "agent_card", "model", "subagents", "memories", "rubrics", "mcps")
 FORBIDDEN_OUTPUT_PARAMS = {"artifact_root", "output_root", "workspace_root", "base_output_dir", "absolute_path"}
 CAPABILITY_FIELDS = ("skills", "tools", "rails")
@@ -207,6 +209,9 @@ class LintPluginContractTool(Tool):
         for key in FORBIDDEN_ROOT_KEYS:
             if key in manifest:
                 _add("manifest.forbidden", manifest_path, f"禁止声明 {key!r}")
+        for old in LEGACY_FORBIDDEN_CAMEL_KEYS:
+            if old in manifest:
+                _add("manifest.legacy_camel", manifest_path, f"旧式驼峰键 {old!r} 属于插件禁止字段，应整段删除（plugin-spec §1.3）")
         for old, new in LEGACY_CAMEL_KEYS.items():
             if old in manifest:
                 _add("manifest.legacy_camel", manifest_path, f"旧式驼峰键 {old!r} 应改为 {new!r}")
