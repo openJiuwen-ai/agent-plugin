@@ -299,6 +299,7 @@ def test_rail_injects_and_removes_section(rail_module):
     builder2 = Builder(sections2)
     agent2 = SimpleNamespace(system_prompt_builder=builder2)
     rail.init(agent2)
+    assert "tool_result_budget_guide" not in sections
     asyncio.run(rail.before_model_call(SimpleNamespace(agent=agent2)))
     assert "tool_result_budget_guide" in sections2
     assert "tool_result_budget_guide" not in sections
@@ -699,12 +700,16 @@ def test_embedded_json_and_repeated_kv_do_not_blow_up(tool):
     assert short_scheme["success"] is True
     assert "abc" not in short_scheme["projected"]
 
-    # 纯文本路径也遵守调用方自定义敏感键（key=value 与 key: value）。
+    # 纯文本路径也遵守调用方自定义敏感键（key=value 与 key: value，兼容 camelCase/连字符）。
     for text in ("log: tenant_cred=abcDEF123456", "log: tenant_cred: abcDEF123456"):
         custom_text = _invoke(tool, result=text, sensitive_keys=["tenant_cred"])
         assert custom_text["success"] is True
         assert "abcDEF123456" not in custom_text["projected"]
         assert custom_text["stats"]["redacted_values"] >= 1
+    for text in ("log: tenantCred=abcDEF123456", "log: tenant-cred: abcDEF123456"):
+        custom_variant = _invoke(tool, result=text, sensitive_keys=["tenant_cred"])
+        assert custom_variant["success"] is True
+        assert "abcDEF123456" not in custom_variant["projected"]
 
     # 敏感词位于前缀的键名也要掩码，分隔符 ; ( [ | 后的凭据也要脱敏。
     prefixed = _invoke(tool, result=json.dumps({"secretValue": _DUMMY_SECRET, "passwordHash": _DUMMY_SECRET, "tokenValue": _DUMMY_SECRET}))

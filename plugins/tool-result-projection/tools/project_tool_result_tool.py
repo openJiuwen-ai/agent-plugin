@@ -211,8 +211,12 @@ def _redact_string(
     out = CREDENTIAL_VALUE_RE.sub(_sub, out)
     out = CREDENTIAL_KV_RE.sub(_kv_sub, out)
     if sensitive_keys:
-        # 纯文本路径也要覆盖调用方自定义敏感键（如 tenant_cred），避免明文泄漏。
-        escaped = "|".join(re.escape(k) for k in sorted(sensitive_keys, key=len, reverse=True) if k)
+        # 纯文本路径也要覆盖调用方自定义敏感键（如 tenant_cred，兼容 tenantCred / tenant-cred）。
+        escaped = "|".join(
+            re.escape(k).replace(r"_", r"[_\-\s]?")
+            for k in sorted(sensitive_keys, key=len, reverse=True)
+            if k
+        )
         if escaped:
             custom_kv_re = re.compile(
                 r"(?i)(^|[?&\s\"'`,{;(\[|])"
