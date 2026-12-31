@@ -736,11 +736,13 @@ def test_embedded_json_and_repeated_kv_do_not_blow_up(tool):
 
     # 结构化路径 authorizationHeader / cookieValue / sessionData 等前缀形态键同样脱敏。
     prefixed_structured = _invoke(tool, result=json.dumps({
-        "authorizationHeader": "abcdefgh123456", "cookieValue": "abcdefgh123456", "sessionData": "abcdefgh123456"
+        "authorizationHeader": "abcdefgh123456", "cookieValue": "abcdefgh123456", "sessionData": "abcdefgh123456",
+        "x_api_key_foo": "abcdefgh123456", "set_cookie_foo": "abcdefgh123456", "x_auth_token_foo": "abcdefgh123456",
     }))
     assert prefixed_structured["success"] is True
     assert all(json.loads(prefixed_structured["projected"])[k] == "[REDACTED]"
-               for k in ("authorizationHeader", "cookieValue", "sessionData"))
+               for k in ("authorizationHeader", "cookieValue", "sessionData",
+                         "x_api_key_foo", "set_cookie_foo", "x_auth_token_foo"))
 
     # 敏感词位于前缀的键名也要掩码，分隔符 ; ( [ | 后的凭据也要脱敏。
     prefixed = _invoke(tool, result=json.dumps({"secretValue": _DUMMY_SECRET, "passwordHash": _DUMMY_SECRET, "tokenValue": _DUMMY_SECRET}))

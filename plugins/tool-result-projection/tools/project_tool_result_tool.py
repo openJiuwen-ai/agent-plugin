@@ -114,12 +114,18 @@ def _is_sensitive_key(key: str, extra: set[str]) -> bool:
         return True
     if any(safe in lowered for safe in SAFE_TOKEN_KEY_PARTS):
         return False
-    return lowered in DEFAULT_SENSITIVE_KEYS or lowered in ("apikey", "secretkey") or any(
-        lowered.endswith(suffix)
-        for suffix in ("_token", "_secret", "_password", "_api_key", "_authorization", "_cookie", "_key")
-    ) or lowered.startswith(
-        ("secret_", "password_", "passwd_", "token_", "api_key_", "apikey_", "private_key_", "privatekey_",
-         "authorization_", "cookie_", "session_", "credential_")
+    return (
+        lowered in DEFAULT_SENSITIVE_KEYS
+        or lowered in ("apikey", "secretkey")
+        or any(lowered.endswith(suffix) for suffix in (
+            "_token", "_secret", "_password", "_api_key", "_authorization", "_cookie", "_key",
+        ))
+        # 已知敏感键作前缀（含 camelCase 归一化后的 authorizationHeader / cookieValue /
+        # sessionData / x_api_key_foo / set_cookie_foo / x_auth_token_foo 等形态）。
+        or any(lowered.startswith(k + "_") for k in DEFAULT_SENSITIVE_KEYS)
+        or lowered.startswith(
+            ("secret_", "password_", "passwd_", "token_", "api_key_", "apikey_", "private_key_", "privatekey_")
+        )
     )
 
 
