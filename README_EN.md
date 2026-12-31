@@ -20,6 +20,10 @@ capability extensions for agents: **skills** (guidance), **tools** (execution) a
 
 [Token Insights](./extensions/token-insights/) shows local token usage by business, project, model and session. Run `python extensions/token-insights/build.py` to build the ZIP. Import it under **My Extensions** in WorkSwarm and select **Tokens** in the sidebar.
 
+## WorkSwarm system extensions
+
+[Team TTSE](./extensions/team-ttse/package/README_EN.md) learns separate leader and member lessons after a team round is accepted and exposes read-only lookup. Run `python extensions/team-ttse/build.py` to build the system plugin ZIP. The host must support team completion events, trajectory access and team grants.
+
 ## Quick start
 
 ```bash

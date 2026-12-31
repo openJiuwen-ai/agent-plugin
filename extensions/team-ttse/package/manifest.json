@@ -1,0 +1,13 @@
+{
+  "package_type": "extension",
+  "schemaVersion": 1,
+  "package": {"id": "team-ttse", "domain": "agentserver", "version": "1.0.1"},
+  "display": {
+    "name": {"zh": "团队经验学习", "en": "Team TTSE"},
+    "description": {
+      "zh": "团队完成任务后分别归纳协调与执行经验，让队长和成员在新任务中按需查询。",
+      "en": "Learn coordination and execution lessons from accepted team tasks and consult them in later sessions."
+    }
+  },
+  "extensions": [{"id": "main", "runtime": "backend", "module": "extension.py"}]
+}
