@@ -39,15 +39,18 @@ DEFAULT_SENSITIVE_KEYS = (
     "private_key",
 )
 SAFE_TOKEN_KEY_PARTS = ("max_tokens", "token_count", "tokenizer", "token_budget", "tokens_used")
-# 凭据体要求至少 8 位且含数字或专用符号；Basic base64 凭据单独按 base64 形态判定，
-# 避免 "Basic configuration" / "Token budget" 等普通英文误伤。
+# 凭据体要求至少 8 位且含数字或专用符号；Basic base64 凭据、以及 16+ 位纯字母
+# 凭据体（如 Bearer/Token/ApiKey 后跟的长字母 token）单独判定，避免
+# "Basic configuration" / "Token budget" 等普通英文误伤。
 CREDENTIAL_VALUE_RE = re.compile(
     r"\b(?P<scheme>Bearer|Basic|Token|ApiKey|bearer|basic|token|apikey)\s+[\"']?(?P<cred>[A-Za-z0-9._~+/=-]{8,})[\"']?"
 )
-# KV 兜底：[?&\s"'`{,^] 前缀覆盖串首、查询串与内嵌 JSON 片段（含引号前的键）。
+PURE_ALPHA_CREDENTIAL_RE = re.compile(r"^[A-Za-z]{16,}$")
+# KV 兜底：[?&\s"'`{,^ -] 前缀覆盖串首、查询串、连字符前缀与内嵌 JSON 片段（含引号前的键）。
+# 键名支持常见凭据键及其前缀/后缀扩展（如 SecretAccessKey、x-api-key、api_key）。
 CREDENTIAL_KV_RE = re.compile(
-    r"(?i)(^|[?&\s\"'`,{])"
-    r"(?P<key>[\"']?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|cookie|session)[\"']?)"
+    r"(?i)(^|[?&\s\"'`,{-])"
+    r"(?P<key>[\"']?(?:[a-z0-9_-]*?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|cookie|session)[a-z0-9_-]*)[\"']?)"
     r"\s*[:=]\s*[\"']?(?P<cred>[A-Za-z0-9._~+/=-]{8,})"
 )
 # Basic base64 凭据解码后应为含 ':' 的可打印 user:password；纯字母普通英文（如 Basic authentication）不误伤。
@@ -102,9 +105,9 @@ def _redact_string(
     sensitive_keys: set[str],
 ) -> str:
     # 内嵌 JSON 字符串（如 HTTP body 字段）先做有界结构化投影，防止内层敏感键明文泄漏，
-    # 同时避免正则误吃 JSON 引号导致解析失败。
+    # 同时避免正则误吃 JSON 引号导致解析失败。递归深度严格由调用方 max_depth 约束。
     stripped = text.strip()
-    if depth < 6 and len(stripped) > 1 and stripped[0] in "{[" and stripped[-1] in "}]":
+    if depth < max_depth and len(stripped) > 1 and stripped[0] in "{[" and stripped[-1] in "}]":
         try:
             inner = json.loads(stripped)
         except (json.JSONDecodeError, RecursionError):
@@ -116,7 +119,7 @@ def _redact_string(
                     depth=depth + 1,
                     max_array_items=max_array_items,
                     max_object_keys=max_object_keys,
-                    max_depth=min(max_depth, 6),
+                    max_depth=max_depth,
                     max_chars=max_chars,
                     sensitive_keys=sensitive_keys,
                     stats=stats,
@@ -127,13 +130,14 @@ def _redact_string(
             )
 
     def _sub(match: re.Match[str]) -> str:
-        # 真实凭据通常含数字或专用符号；纯字母搭配（含句点/连字符结尾的普通英文，
-        # 如 "Basic authentication." / "Token rate-limit applies"）不得误伤。
+        # 真实凭据通常含数字或专用符号；16+ 位纯字母凭据体（Bearer/Token/ApiKey 场景）
+        # 也视为凭据；短纯字母搭配（含句点/连字符结尾的普通英文，如 "Basic authentication." /
+        # "Token rate-limit applies"）不得误伤。
         cred = match.group("cred")
         if match.group("scheme").lower() == "basic" and _is_basic_credential(cred):
             stats["redacted_values"] += 1
             return f"{match.group('scheme')} {REDACTED}"
-        if not any(ch.isdigit() or ch in "_~+/=" for ch in cred):
+        if not (any(ch.isdigit() or ch in "_~+/=" for ch in cred) or PURE_ALPHA_CREDENTIAL_RE.match(cred)):
             return match.group(0)
         stats["redacted_values"] += 1
         return f"{match.group('scheme')} {REDACTED}"
@@ -372,8 +376,13 @@ class ProjectToolResultTool(Tool):
         serialized = json.dumps(projected, ensure_ascii=False, default=str)
         suffix = "...[TOTAL_TRUNCATED]"
         if len(serialized) > max_total_chars:
-            serialized = serialized[: max(0, max_total_chars - len(suffix))] + suffix
-            stats["total_chars_truncated"] = len(serialized) - max_total_chars
+            original_len = len(serialized)
+            serialized = (
+                serialized[: max(0, max_total_chars - len(suffix))] + suffix
+                if max_total_chars > len(suffix)
+                else serialized[:max_total_chars]
+            )
+            stats["total_chars_truncated"] = original_len - len(serialized)
         truncated = any(
             stats[k] > 0
             for k in (

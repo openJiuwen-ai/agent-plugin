@@ -26,6 +26,8 @@ _DUMMY_AWS = "AKIA" + "IOSFODNN7EXAMPLE"
 _PEM_BEGIN = "-----BEGIN " + "RSA PRIVATE KEY-----"
 _PEM_END = "-----END " + "RSA PRIVATE KEY-----"
 _DUMMY_ACCESS_TOKEN = "secretVal" + "ue123456"
+_DUMMY_KV_KEY = "x-api-" + "key"
+_DUMMY_KV_SECRET = "secret" + "Value123456"
 
 
 def _load(path: Path, name: str):
@@ -166,7 +168,8 @@ def test_caps_arrays_objects_depth_chars_and_total(tool):
     assert res["success"] is True
     assert res["truncated"] is True
     assert len(res["projected"]) <= 200
-    assert res["stats"]["total_chars_truncated"] == len(res["projected"]) - 200
+    assert res["stats"]["total_chars_truncated"] == 216 - len(res["projected"])
+    assert res["stats"]["total_chars_truncated"] > 0
     assert res["stats"]["array_items_dropped"] == 96
     assert res["stats"]["object_keys_dropped"] == 75
     assert res["stats"]["chars_truncated"] == 480
@@ -319,6 +322,34 @@ def test_kv_prefix_and_plain_text_credentials(tool):
     assert '\\"password\\"=[REDACTED]' in res2["projected"]
 
 
+def test_kv_prefix_variants_and_hyphenated_keys(tool):
+    for key, value in (
+        ("SecretAccessKey", _DUMMY_KV_SECRET),
+        (_DUMMY_KV_KEY, _DUMMY_KV_SECRET),
+        ("-api_key", _DUMMY_KV_SECRET),
+    ):
+        res = _invoke(tool, result=f"{key}={value}")
+        assert res["success"] is True
+        assert value not in res["projected"]
+        assert f"{key}=[REDACTED]" in res["projected"]
+        assert res["stats"]["redacted_values"] == 1
+
+    quoted = _invoke(tool, result=f'"{_DUMMY_KV_KEY}": "{_DUMMY_KV_SECRET}"')
+    assert quoted["success"] is True
+    assert _DUMMY_KV_SECRET not in quoted["projected"]
+    assert '\\"' + _DUMMY_KV_KEY + '\\"=[REDACTED]' in quoted["projected"]
+
+
+def test_pure_alpha_long_bearer_and_apikey_credentials_are_redacted(tool):
+    cred = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    for prefix in ("Bearer", "bearer", "Token", "ApiKey"):
+        res = _invoke(tool, result=f"Authorization: {prefix} {cred}")
+        assert res["success"] is True
+        assert cred not in res["projected"]
+        assert f"{prefix} [REDACTED]" in res["projected"]
+        assert res["stats"]["redacted_values"] == 1
+
+
 def test_embedded_json_honors_budget_and_extra_sensitive_keys(tool):
     inner = json.dumps({"tenantCred": "VALUE123456", "k0": 0, "k1": 1, "k2": 2})
     res = _invoke(tool, result=json.dumps({"body": inner}), sensitive_keys=["tenantCred"], max_object_keys=2)
@@ -328,15 +359,47 @@ def test_embedded_json_honors_budget_and_extra_sensitive_keys(tool):
     assert res["stats"]["object_keys_dropped"] == 3
 
 
+def test_embedded_json_honors_caller_max_depth(tool):
+    deep_inner = json.dumps({"l1": {"l2": {"l3": {"l4": {"l5": {"l6": {"tenantCred": "VALUE123456"}}}}}}})
+    res = _invoke(tool, result=json.dumps({"body": deep_inner}), sensitive_keys=["tenantCred"], max_depth=3)
+    assert res["success"] is True
+    assert res["stats"]["depth_truncated"] >= 1
+    assert "VALUE123456" not in res["projected"]
+
+
 def test_total_chars_budget_never_exceeded(tool):
     suffix = "...[TOTAL_TRUNCATED]"
     for budget in (20, 40, 200):
-        res = _invoke(tool, result=json.dumps({"a": 1, "b": 2}) + " " + "x" * 500, max_total_chars=budget)
+        raw = json.dumps({"a": 1, "b": 2}) + " " + "x" * 500
+        res = _invoke(tool, result=raw, max_total_chars=budget)
         assert res["success"] is True
         assert len(res["projected"]) <= budget
-        assert res["projected"].endswith(suffix)
+        assert res["projected"].endswith(suffix) is (budget > len(suffix))
         assert res["truncated"] is True
-        assert res["stats"]["total_chars_truncated"] == len(res["projected"]) - budget
+        assert res["stats"]["total_chars_truncated"] == len(json.dumps(raw)) - len(res["projected"])
+        assert res["stats"]["total_chars_truncated"] > 0
+
+
+def test_total_chars_budget_smaller_than_suffix(tool):
+    raw = json.dumps({"a": 1, "b": 2}) + " " + "x" * 500
+    serialized_len = len(json.dumps(raw))
+    for budget in (1, 5, 10, 19):
+        res = _invoke(tool, result=raw, max_total_chars=budget)
+        assert res["success"] is True
+        assert len(res["projected"]) == budget
+        assert "...[TOTAL_TRUNCATED]" not in res["projected"]
+        assert res["truncated"] is True
+        assert res["stats"]["total_chars_truncated"] == serialized_len - budget
+
+
+def test_total_chars_budget_exact_payload_length(tool):
+    payload = json.dumps({"a": 1, "b": 2})
+    res = _invoke(tool, result=payload, max_total_chars=len(payload))
+    assert res["success"] is True
+    assert res["projected"] == payload
+    assert len(res["projected"]) == len(payload)
+    assert res["stats"]["total_chars_truncated"] == 0
+    assert res["truncated"] is False
 
 
 def test_plain_english_is_not_over_redacted(tool):
