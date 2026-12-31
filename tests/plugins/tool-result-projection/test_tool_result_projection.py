@@ -291,6 +291,14 @@ def test_rail_injects_and_removes_section(rail_module):
     rail.uninit(agent)
     assert "tool_result_budget_guide" not in sections
 
+    # 同一 rail 实例复用到新 agent 时，init 应允许再次注入。
+    agent2 = SimpleNamespace(system_prompt_builder=Builder())
+    rail.init(agent2)
+    asyncio.run(rail.before_model_call(SimpleNamespace(agent=agent2)))
+    assert "tool_result_budget_guide" in sections
+    assert add_calls.count("tool_result_budget_guide") == 2
+    rail.uninit(agent2)
+
 
 def test_camel_case_sensitive_keys_are_redacted(tool):
     payload = json.dumps({

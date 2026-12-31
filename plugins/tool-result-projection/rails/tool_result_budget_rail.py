@@ -36,6 +36,8 @@ class ToolResultBudgetRail(DeepAgentRail):
     def init(self, agent: Any) -> None:
         self._agent = agent
         self._builder = getattr(agent, "system_prompt_builder", None) or getattr(agent, "prompt_builder", None)
+        # 同一 rail 实例被新 agent 复用时，重新注入提示段。
+        self._injected = False
 
     def uninit(self, agent: Any) -> None:
         builder = self._builder or getattr(agent, "system_prompt_builder", None) or getattr(agent, "prompt_builder", None)
