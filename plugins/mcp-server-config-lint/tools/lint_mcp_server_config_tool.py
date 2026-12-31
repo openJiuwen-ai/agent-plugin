@@ -24,13 +24,16 @@ MAX_FINDINGS = 500
 VALID_TRANSPORTS = {"stdio", "streamable-http", "sse", "http", "websocket"}
 # 有界前缀/值长度：避免无界 [A-Za-z0-9_-]* 在每个起始位置回溯成 O(n^2)，
 # 导致上限 10 万字符的大配置阻塞事件循环。
+# 取值允许 @ ! $ % # & * ? ~ , ; : ( ) [ ] 等口令常见符号，避免含特殊字符的明文口令漏报；
+# 长度仍设上界（1..128）且有关键字线性预筛，不会引入 O(n^2) 回溯。
+SECRET_VALUE_CHARS = r"A-Za-z0-9_\-./+=@!$%#&*?~,;:()\[\]"
 SECRET_RE = re.compile(
-    r"(?i)(?:[A-Za-z0-9_-]{0,32}[_-])?(?:api[_-]?key|secret|access[_-]?token|password|passwd|authorization)[A-Za-z0-9_-]{0,32}"
-    r"['\"]?\s*[:=]\s*['\"]?[A-Za-z0-9_\-./+=]{8,128}"
+    r"(?i)(?:[A-Za-z0-9_-]{0,32}[_-])?(?:api[_-]?key|secret|access[_-]?token|password|passwd|authorization)[" + SECRET_VALUE_CHARS + r"]{0,32}"
+    r"['\"]?\s*[:=]\s*['\"]?(?!\$\{)[" + SECRET_VALUE_CHARS + r"]{1,128}"
     r"|-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----|\bAKIA[0-9A-Z]{16}\b"
-    r"|\bgh[pousr]_[A-Za-z0-9]{30,64}\b|\bBearer\s+[A-Za-z0-9._~+/=-]{8,128}"
+    r"|\bgh[pousr]_[A-Za-z0-9]{30,64}\b|\bBearer\s+[A-Za-z0-9._~+/=-]{1,128}"
     r"|\b[A-Za-z0-9_.-]{0,32}(?:token|apikey|api_key|auth|credential|private_key)[A-Za-z0-9_.-]{0,32}"
-    r"['\"]?\s*[:=]\s*['\"]?[A-Za-z0-9_\-./+=]{8,128}"
+    r"['\"]?\s*[:=]\s*['\"]?(?!\$\{)[" + SECRET_VALUE_CHARS + r"]{1,128}"
 )
 # 正则关键字锚点：先线性扫描这些字面量是否存在，再运行 SECRET_RE，
 # 保证几乎不含凭据候选的长配置可在 O(n) 内跳过正则回溯。

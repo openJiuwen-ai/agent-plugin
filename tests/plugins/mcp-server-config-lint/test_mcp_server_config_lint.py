@@ -403,7 +403,7 @@ def test_yaml_first_sequence_key_depth_and_map_item_sibling_isolation(tool):
 def test_yaml_doubled_quotes_allow_trailing_comment_stripping(tool):
     """YAML doubled quotes inside a scalar must not hide the trailing '#' comment."""
     mod = _load()
-    assert mod._strip_inline_comment('command: "it''s fine" # trailing comment') == 'command: "it''s fine"'
+    assert mod._strip_inline_comment('command: "it\'s fine" # trailing comment') == 'command: "it\'s fine"'
     assert mod._strip_inline_comment("command: 'it''s ok' # trailing comment") == "command: 'it''s ok'"
     assert mod._strip_inline_comment('command: "a # b" # trailing comment') == 'command: "a # b"'
 
@@ -444,3 +444,17 @@ def test_result_truncation_at_max_findings(tool):
     assert warnings_only["truncated"] is True
     assert warnings_only["success"] is False
     assert len(warnings_only["warnings"]) == mod.MAX_FINDINGS
+
+def test_secret_with_special_chars_is_detected(tool):
+    config = (
+        "mcp:\n"
+        "  servers:\n"
+        "    - name: s1\n"
+        "      transport: stdio\n"
+        "      command: python\n"
+        "      env:\n"
+        "        API_PASSWORD: p@ss!word#99$%\n"
+    )
+    res = _invoke(tool, config=config)
+    assert res["success"] is False
+    assert "mcp.plaintext_secret" in _checks(res)
