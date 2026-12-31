@@ -18,7 +18,7 @@ MAX_TITLE_CHARS = 120
 MAX_ITEMS_PER_SECTION = 50
 MAX_TOPIC_CHARS = 80
 
-_TOPIC_RE = re.compile(r"^(?:#+\s*|(?:议题|主题|topic)[：:]\s*)+", re.I)
+_TOPIC_RE = re.compile(r"^(?:#+\s+|(?:议题|主题|topic)[：:]\s*)+", re.I)
 _DECISION_RE = re.compile(
     r"(?:确定|决议|决定|已定|达成一致|一致通过|评审通过|通过决议|"
     r"\bconfirmed\b|\bdecided\b|\bagree(?:d)?\s+to\b|\bresolved\b)",
@@ -255,12 +255,12 @@ class DigestMeetingNotesTool(Tool):
                 others += 1
                 continue
             item = {"line": idx, "text": content}
-            if _TOPIC_RE.match(content):
+            if not _CHECKBOX_RE.match(line) and _TOPIC_RE.match(content):
                 heading_text = _TOPIC_RE.sub("", content).strip()
                 if not heading_text:
                     others += 1
                     continue
-                if len(content) <= MAX_TOPIC_CHARS:
+                if len(heading_text) <= MAX_TOPIC_CHARS:
                     if len(topics) < max_items:
                         topics.append({"line": idx, "text": heading_text})
                     else:

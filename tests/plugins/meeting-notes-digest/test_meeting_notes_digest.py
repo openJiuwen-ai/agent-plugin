@@ -360,3 +360,12 @@ def test_stream_yields_same_result(tool_module):
     assert len(chunks) == 1
     assert chunks[0]["success"] is True
     assert len(chunks[0]["items"]["actions"]) == 1
+
+
+def test_checkbox_hash_task_not_misclassified_as_topic(tool_module):
+    notes = "- [ ] #123 修复登录\n## 议题：容量规划\n"
+    res = _invoke(tool_module, {"notes": notes})
+    assert res["success"] is True
+    assert [a["text"] for a in res["items"]["actions"]] == ["#123 修复登录"]
+    assert [t["text"] for t in res["items"]["topics"]] == ["容量规划"]
+    assert "#123" in res["markdown"]
