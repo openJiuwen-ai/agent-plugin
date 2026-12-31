@@ -170,10 +170,7 @@ def _redact_string(
         stats["redacted_values"] += 1
         return f"{match.group('scheme')} {REDACTED}"
 
-    def _kv_sub(match: re.Match[str]) -> str:
-        key = match.group("key").strip("'\"").replace('\\"', "").replace("\\'", "").rstrip("\\")
-        if not CREDENTIAL_KV_KEY_RE.match(key):
-            return match.group(0)
+    def _kv_replace(match: re.Match[str]) -> str:
         sep = match.group("sep")
         if sep.endswith("="):
             # 保留原始 "key=value" 写法（包括带引号键的 `\"password\"=[REDACTED]`）。
@@ -191,6 +188,18 @@ def _redact_string(
         stats["redacted_values"] += 1
         return f"{match.group(1)}{match.group('key')}{sep}{quote}{REDACTED}{quote}"
 
+    def _kv_sub(match: re.Match[str]) -> str:
+        key = match.group("key").strip("'\"").replace('\\"', "").replace("\\'", "").rstrip("\\")
+        if not (CREDENTIAL_KV_KEY_RE.match(key) or _normalize_key(key) in sensitive_keys):
+            return match.group(0)
+        return _kv_replace(match)
+
+    def _custom_kv_sub(match: re.Match[str]) -> str:
+        key = match.group("key").strip("'\"").replace('\\"', "").replace("\\'", "").rstrip("\\")
+        if _normalize_key(key) not in sensitive_keys:
+            return match.group(0)
+        return _kv_replace(match)
+
     def _count_sub(_match: re.Match[str]) -> str:
         stats["redacted_values"] += 1
         return REDACTED
@@ -198,7 +207,20 @@ def _redact_string(
     out = PEM_KEY_RE.sub(_count_sub, text)
     out = AWS_KEY_RE.sub(_count_sub, out)
     out = CREDENTIAL_VALUE_RE.sub(_sub, out)
-    return CREDENTIAL_KV_RE.sub(_kv_sub, out)
+    out = CREDENTIAL_KV_RE.sub(_kv_sub, out)
+    if sensitive_keys:
+        # 纯文本路径也要覆盖调用方自定义敏感键（如 tenant_cred），避免明文泄漏。
+        escaped = "|".join(re.escape(k) for k in sorted(sensitive_keys, key=len, reverse=True) if k)
+        if escaped:
+            custom_kv_re = re.compile(
+                r"(?i)(^|[?&\s\"'`,{-])"
+                r"(?P<key>(?:\\?[\"'])?(?:" + escaped + r")(?:\\?[\"'])?)"
+                r"(?P<sep>\\?[\"']?\s*[:=]\s*)"
+                r"(?:(?P<q>\\?[\"'])(?!(?:Bearer|Basic|Token|ApiKey)\s|\$\{)(?>(?:\\.|(?!(?P=q))[^\r\n])){1,256}(?P<close>(?P=q))"
+                r"|\\?[\"']?(?!" + _SCHEME_REDACTED_RE + r"|\$\{)" + CREDENTIAL_KV_VALUE_RE + r")"
+            )
+            out = custom_kv_re.sub(_custom_kv_sub, out)
+    return out
 
 
 def _project(

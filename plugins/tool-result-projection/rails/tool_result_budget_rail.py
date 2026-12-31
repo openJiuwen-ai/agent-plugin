@@ -32,6 +32,7 @@ class ToolResultBudgetRail(DeepAgentRail):
         self._agent: Any | None = None
         self._builder: Any | None = None
         self._injected: bool = False
+        self._injected_builders: list[Any] = []
 
     def _builder_of(self, agent: Any) -> Any | None:
         """Resolve a prompt builder with explicit None checks (falsy builders stay valid)."""
@@ -42,11 +43,15 @@ class ToolResultBudgetRail(DeepAgentRail):
             builder = getattr(agent, "prompt_builder", None)
         return builder
 
+    def _cleanup_builders(self, keep: Any | None = None) -> None:
+        """清理本 rail 注入过的所有 builder，避免跨会话残留。"""
+        for builder in self._injected_builders:
+            if builder is not keep and hasattr(builder, "remove_section"):
+                builder.remove_section(_SECTION_NAME)
+        self._injected_builders = [keep] if keep is not None else []
+
     def init(self, agent: Any) -> None:
-        old_builder = self._builder
-        if old_builder is not None and old_builder is not self._builder_of(agent) and hasattr(old_builder, "remove_section"):
-            # 同一 rail 实例重绑定到新 agent 时，先清理旧 builder 上已注入的提示段。
-            old_builder.remove_section(_SECTION_NAME)
+        self._cleanup_builders()
         self._agent = agent
         self._builder = self._builder_of(agent)
         # 同一 rail 实例被新 agent 复用时，重新注入提示段。
@@ -56,8 +61,7 @@ class ToolResultBudgetRail(DeepAgentRail):
         builder = self._builder_of(agent)
         if builder is None:
             builder = self._builder
-        if builder is not None and hasattr(builder, "remove_section"):
-            builder.remove_section(_SECTION_NAME)
+        self._cleanup_builders()
         self._builder = None
         self._agent = None
         self._injected = False
@@ -87,4 +91,6 @@ class ToolResultBudgetRail(DeepAgentRail):
         content["cn"] = content["zh"]
         builder.add_section(PromptSection(name=_SECTION_NAME, content=content))
         self._builder = builder
+        if builder not in self._injected_builders:
+            self._injected_builders.append(builder)
         self._injected = True

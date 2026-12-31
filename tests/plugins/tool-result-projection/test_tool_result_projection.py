@@ -699,7 +699,11 @@ def test_embedded_json_and_repeated_kv_do_not_blow_up(tool):
     assert short_scheme["success"] is True
     assert "abc" not in short_scheme["projected"]
 
-    # 裸 scheme 前缀 + 短凭据体（<8 位）同样掩码。
+    # 纯文本路径也遵守调用方自定义敏感键。
+    custom_text = _invoke(tool, result="log: tenant_cred=abcDEF123456", sensitive_keys=["tenant_cred"])
+    assert custom_text["success"] is True
+    assert "abcDEF123456" not in custom_text["projected"]
+
     short_bare = _invoke(tool, result="Bearer abc123")
     assert short_bare["success"] is True
     assert "abc123" not in short_bare["projected"]
