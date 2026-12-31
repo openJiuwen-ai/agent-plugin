@@ -620,3 +620,18 @@ def test_kv_spaces_colons_and_unknown_object_char_budget(tool):
     assert res2["success"] is True
     assert len(json.loads(res2["projected"])) <= 40 + len("...[TRUNCATED]")
     assert res2["stats"]["chars_truncated"] > 0
+
+
+def test_kv_semicolon_comma_and_escaped_quote_values_are_redacted(tool):
+    for text in (
+        "password: p@ss;word,2026",
+        'api_key: "tok;en,more"',
+        'config: {"password": "p@ss\\"word123"}',
+        'api_key: "p@ss;word,2026" and token=abcdefgh1234',
+    ):
+        res = _invoke(tool, result=text)
+        assert res["success"] is True
+        assert "p@ss;word,2026" not in res["projected"]
+        assert "tok;en,more" not in res["projected"]
+        assert "p@ss\\\"word123" not in res["projected"]
+        assert res["stats"]["redacted_values"] >= 1

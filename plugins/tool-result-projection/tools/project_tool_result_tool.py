@@ -52,22 +52,20 @@ PURE_ALPHA_CREDENTIAL_RE = re.compile(r"^[A-Za-z]{16,}$")
 # KV 兜底：[?&\s"'`{,^ -] 前缀覆盖串首、查询串、连字符前缀与内嵌 JSON 片段（含引号前的键）。
 # 键名支持常见凭据键及其前缀/后缀扩展（如 SecretAccessKey、x-api-key、
 # authorization、proxy-authorization、x-auth-token）。
-# KV 凭据值允许含空格与冒号（如 "p@ss word:2026" / URL 编码令牌），
-# 避免只脱敏前缀导致后半段明文残留；引号包裹的取值不跨引号边界，
-# 裸取值不含空格以免吞掉后续 "key=value" 片段。
-# KV 凭据值允许含空格与冒号（如 "p@ss word:2026" / URL 编码令牌），
-# 避免只脱敏前缀导致后半段明文残留；遇到下一个 "key=" 片段或 "[REDACTED]"
-# 占位时停止，防止吞掉相邻凭据字段；scheme 前缀交给 CREDENTIAL_VALUE_RE 保留。
+# KV 凭据值允许含空格、冒号、分号、逗号与转义字符（如 "p@ss word:2026" /
+# "tok;en,more" / "p@ss\\\"word"），避免只脱敏前缀导致后半段明文残留；
+# 引号包裹取值不跨引号边界，裸取值遇下一个 "key=" 片段停止，scheme 前缀交给
+# CREDENTIAL_VALUE_RE 保留处理。
 CREDENTIAL_KV_VALUE_RE = (
-    r"[A-Za-z0-9._~+/=@!$%#&*?:-]+"
+    r"[A-Za-z0-9._~+/=@!$%#&*?:;,\\-]+"
     r"(?:[ \t]+(?![\w-]{1,64}\s*=[\"']?|[\w-]{1,64}\s*:\s*[\"']|\{)"
-    r"[A-Za-z0-9._~+/=@!$%#&*?:-]+)*"
+    r"[A-Za-z0-9._~+/=@!$%#&*?:;,\\-]+)*"
 )
 CREDENTIAL_KV_RE = re.compile(
     r"(?i)(^|[?&\s\"'`,{-])"
     r"(?P<key>[\"']?(?:(?:[a-z0-9_-]*?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|cookie|session|authorization|auth[_-]?token)[a-z0-9_-]*)|authorization|proxy[_-]?authorization|x[_-]?auth[_-]?token|token|private[_-]?key|id[_-]?token|set[_-]?cookie)[\"']?)"
     r"(?P<sep>\s*[:=]\s*)"
-    r"(?:(?P<q>[\"'])(?!(?:Bearer|Basic|Token|ApiKey)\s|\$\{)[^\"'\\\r\n]{1,256}(?P=q)"
+    r"(?:(?P<q>[\"'])(?!(?:Bearer|Basic|Token|ApiKey)\s|\$\{)(?:\\.|(?!(?P=q))[^\r\n]){1,256}(?P<close>(?P=q))"
     r"|[\"']?(?!(?:Bearer|Basic|Token|ApiKey)\s|\$\{)" + CREDENTIAL_KV_VALUE_RE + r")"
 )
 # 只对真正的凭据键（非 Bearer/Basic 等 scheme 前缀）执行 KV 掩码；
@@ -172,8 +170,18 @@ def _redact_string(
         if sep.endswith("="):
             # 保留原始 "key=value" 写法（包括带引号键的 `\"password\"=[REDACTED]`）。
             sep = "="
+        quote = match.group("q")
+        if match.group("close") and quote in ('"', "'") and match.group(1) in ('"', "'", "", ",", "{"):
+            # 输入是 \"password\":\"secret\" 这类带转义引号的内嵌 JSON 片段时，
+            # 保留原始转义引号；普通 "password": "secret" 文本则去掉包裹引号。
+            if match.group(1) in ('"', "'") or "\\" + quote in match.group(0):
+                quote = "\\" + quote
+            else:
+                quote = ""
+        elif not match.group("close"):
+            quote = ""
         stats["redacted_values"] += 1
-        return f"{match.group(1)}{match.group('key')}{sep}{REDACTED}"
+        return f"{match.group(1)}{match.group('key')}{sep}{quote}{REDACTED}{quote}"
 
     def _count_sub(_match: re.Match[str]) -> str:
         stats["redacted_values"] += 1
