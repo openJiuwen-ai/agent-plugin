@@ -22,6 +22,6 @@ description: 工具结果入模前的脱敏与预算裁剪。当用户要在对�
 
 ## 验收标准
 
-- 所有内置敏感键（`authorization`、`api_key`、`token`、`password`、`cookie`、`private_key` 等）的值是 `[REDACTED]`，文本中的 `Bearer xxx` / `Basic xxx` / `Token xxx` 凭据体被掩码。
+- 已知内置敏感键（含 camelCase 与 `authorization`/`x-api-key` 等前缀后缀形态）及自定义 `sensitive_keys` 的值是 `[REDACTED]`；文本中符合凭据形态的 `Bearer`/`Basic`/`Token`/`ApiKey` 凭据体及带凭据键名的 KV 值做有界正则掩码。脱敏基于已知键名与凭据形态，短令牌或纯字母令牌可能原样保留，投影结果仍需人工核查后再入模。
 - `projected` 中字符串长度不超过 `max_chars` + 截断后缀，数组/对象/深度不超过设定上限。
 - 被裁剪时明确给出 `truncated=true` 与统计；不把 `[REDACTED]` 当成真实凭据复述。

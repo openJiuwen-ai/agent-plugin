@@ -578,3 +578,23 @@ def test_kv_credential_symbols_and_short_values_are_redacted(tool):
     assert "ab@!cd$12" not in res["projected"]
     assert "p@ss!word#99" not in res["projected"]
     assert res["redacted"] is True
+
+
+def test_bearer_special_chars_secret_key_and_tuple_are_handled(tool):
+    text = "Bearer tok!@#$%abc12345"
+    res = _invoke(tool, result=text)
+    assert res["success"] is True
+    assert "tok!@#$%abc12345" not in res["projected"]
+    payload = {"secret_key": "s3cr3t-value-123", "secret_access_key": "AKIA1234567890ABCDEF", "apikey": "k3y-value-999"}
+    res2 = _invoke(tool, result=json.dumps(payload))
+    d = json.loads(res2["projected"])
+    assert d["secret_key"] == "[REDACTED]"
+    assert d["secret_access_key"] == "[REDACTED]"
+    assert d["apikey"] == "[REDACTED]"
+    import dataclasses
+    @dataclasses.dataclass
+    class Obj:
+        x: int
+    res3 = _invoke(tool, result=(Obj(1), "Bearer abcdefgh1234"))
+    assert res3["success"] is True
+    assert "abcdefgh1234" not in res3["projected"]

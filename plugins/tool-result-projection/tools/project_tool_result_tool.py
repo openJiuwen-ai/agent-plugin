@@ -43,7 +43,7 @@ SAFE_TOKEN_KEY_PARTS = ("max_tokens", "token_count", "tokenizer", "token_budget"
 # 凭据体（如 Bearer/Token/ApiKey 后跟的长字母 token）单独判定，避免
 # "Basic configuration" / "Token budget" 等普通英文误伤。
 CREDENTIAL_VALUE_RE = re.compile(
-    r"\b(?P<scheme>Bearer|Basic|Token|ApiKey)\s+[\"']?(?P<cred>[A-Za-z0-9._~+/=-]{8,})[\"']?",
+    r"\b(?P<scheme>Bearer|Basic|Token|ApiKey)\s+[\"']?(?P<cred>[A-Za-z0-9._~+/=@!$%#&*?-]{8,})[\"']?",
     re.IGNORECASE,
 )
 PURE_ALPHA_CREDENTIAL_RE = re.compile(r"^[A-Za-z]{16,}$")
@@ -96,9 +96,9 @@ def _is_sensitive_key(key: str, extra: set[str]) -> bool:
         return True
     if any(safe in lowered for safe in SAFE_TOKEN_KEY_PARTS):
         return False
-    return lowered in DEFAULT_SENSITIVE_KEYS or any(
+    return lowered in DEFAULT_SENSITIVE_KEYS or lowered in ("apikey", "secretkey") or any(
         lowered.endswith(suffix)
-        for suffix in ("_token", "_secret", "_password", "_api_key", "_authorization", "_cookie")
+        for suffix in ("_token", "_secret", "_password", "_api_key", "_authorization", "_cookie", "_key")
     )
 
 
@@ -146,7 +146,7 @@ def _redact_string(
         if match.group("scheme").lower() == "basic" and _is_basic_credential(cred):
             stats["redacted_values"] += 1
             return f"{match.group('scheme')} {REDACTED}"
-        if not (any(ch.isdigit() or ch in "_~+/=" for ch in cred) or PURE_ALPHA_CREDENTIAL_RE.match(cred)):
+        if not (any(ch.isdigit() or ch in "_~+/=@!$%#&*?" for ch in cred) or PURE_ALPHA_CREDENTIAL_RE.match(cred)):
             return match.group(0)
         stats["redacted_values"] += 1
         return f"{match.group('scheme')} {REDACTED}"
@@ -263,7 +263,23 @@ def _project(
     if isinstance(value, (bytes, bytearray)):
         stats["redacted_values"] += 1
         return REDACTED
-    return value
+    if isinstance(value, (bool, int, float)) or value is None:
+        return value
+    if isinstance(value, (tuple, set, frozenset)):
+        # 非 list 序列同样要走有界裁剪与凭据脱敏，避免绕过预算上限。
+        return _project(
+            list(value),
+            depth=depth,
+            max_array_items=max_array_items,
+            max_object_keys=max_object_keys,
+            max_depth=max_depth,
+            max_chars=max_chars,
+            sensitive_keys=sensitive_keys,
+            stats=stats,
+            nested=nested,
+        )
+    # 未识别类型（如自定义对象）转字符串后走脱敏，不原样透传绕过预算。
+    return _redact_string(str(value), stats, depth, max_array_items=max_array_items, max_object_keys=max_object_keys, max_depth=max_depth, max_chars=max_chars, sensitive_keys=sensitive_keys)
 
 
 class ProjectToolResultTool(Tool):
