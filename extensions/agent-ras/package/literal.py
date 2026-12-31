@@ -38,6 +38,7 @@ class DetectionResult:
     mode: str = ""
     count: int = 0
     threshold: int = 0
+    end_pos: int = 0
 
 
 def is_degenerate(text: str) -> bool:
@@ -272,6 +273,7 @@ def _strategy_similar_clauses(
         return DetectionResult(
             detected=True,
             start_pos=min(positions[i] for i in best_group),
+            end_pos=max(positions[i] + len(clauses[i]) for i in best_group),
             mode="similar_clauses",
             count=len(best_group),
             threshold=threshold,
@@ -296,6 +298,7 @@ def _strategy_similar_clauses(
     return DetectionResult(
         detected=True,
         start_pos=min(positions[i] for i in cluster),
+        end_pos=max(positions[i] + len(clauses[i]) for i in cluster),
         mode="similar_clauses",
         count=len(cluster),
         threshold=threshold,

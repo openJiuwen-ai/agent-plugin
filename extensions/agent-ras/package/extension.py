@@ -89,6 +89,8 @@ class AgentRAS:
                     "first_verdict_has_progress": first.get("has_progress")
                 },
             )
+            if layer == "L2" and not review:
+                state["reviewed_clauses"] = window.end
             if review and not review.get("has_progress"):
                 latest = await ops.model.read_output(
                     d.snapshot_id, d.channel, latest=True
@@ -111,11 +113,17 @@ def still_repeating(original, latest):
         return True
     tail = latest.text[-4096:]
     hit = literal(tail, latest.end - len(tail))
-    return bool(
-        hit
-        and hit["repetition_mode"] == "suffix_cycle"
-        and hit["start"] <= original.end
-    )
+    if not hit or hit["repetition_mode"] != "suffix_cycle":
+        return False
+    if hit["start"] <= original.end:
+        return True
+    # The suffix detector reports only the last threshold cycles. When the
+    # stream advances farther, require every added character to follow the
+    # same period across the original snapshot boundary.
+    period, remainder = divmod(latest.end - hit["start"], hit["repetition_count"])
+    if remainder or not period or period > len(original.text):
+        return False
+    return (original.text[-period:] + added)[: len(added)] == added
 
 
 def create_extension():

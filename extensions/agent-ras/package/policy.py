@@ -20,10 +20,14 @@ PROMPTS = {
 }
 
 
-def literal(text, offset):
+def literal(text, offset, *, reviewed_until=0):
     hit = DETECTOR.detect(text)
     if not hit.detected:
         return None
+    if hit.mode == "similar_clauses" and reviewed_until > offset:
+        # A shifted final window can still contain the entire reviewed group.
+        if hit.end_pos <= len(normalize(text[: reviewed_until - offset])):
+            return None
     # Translate a normalized position back into raw channel coordinates.
     lo, hi = 0, len(text)
     while lo < hi:
@@ -57,7 +61,11 @@ def plan(data, window):
     hit = None
     excerpt_start = max(window.start, end - WINDOW)
     if end >= next_literal or data.final:
-        hit = literal(window.text[-WINDOW:], end - min(len(window.text), WINDOW))
+        hit = literal(
+            window.text[-WINDOW:],
+            end - min(len(window.text), WINDOW),
+            reviewed_until=state.get("reviewed_clauses", 0) if data.final else 0,
+        )
         next_literal = end + STEP
     state["next_literal"] = next_literal
     payload = None
@@ -113,5 +121,11 @@ async def judge(ops, name, excerpt, **evidence):
             ),
         },
     ]
-    result = await ops.model.invoke(messages=messages, stream=False)
+    # Thinking models charge reasoning against the same completion budget.
+    budget = 2048 if len(excerpt) > WINDOW else 512
+    result = await ops.model.invoke(messages=messages, stream=False, max_tokens=budget)
+    if result.get("finish_reason") == "length" and budget < 2048:
+        result = await ops.model.invoke(messages=messages, stream=False, max_tokens=2048)
+    if result.get("finish_reason") == "length":
+        return None
     return verdict(result["content"])

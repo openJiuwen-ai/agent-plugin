@@ -24,4 +24,4 @@ def build(output):
 
 
 if __name__ == "__main__":
-    print(build(ROOT.parents[1] / "dist" / "agent-ras-1.0.0.zip"))
+    print(build(ROOT.parents[1] / "dist" / "agent-ras-1.0.2.zip"))
