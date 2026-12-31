@@ -730,6 +730,20 @@ def test_embedded_json_and_repeated_kv_do_not_blow_up(tool):
     assert english_guard["success"] is True
     assert "configuration" not in english_guard["projected"]
 
+    # 非凭据键不应误脱敏。
+    benign = _invoke(tool, result=json.dumps({
+        "sort_key": "id", "primary_key": "pk", "foreign_key": "fk", "token_count": 42,
+        "token_budget": 1000, "tokens_used": 12,
+    }))
+    assert benign["success"] is True
+    assert json.loads(benign["projected"]) == {
+        "sort_key": "id", "primary_key": "pk", "foreign_key": "fk", "token_count": 42,
+        "token_budget": 1000, "tokens_used": 12,
+    }
+    benign_text = _invoke(tool, result="token_count=42 & token_budget=1000")
+    assert benign_text["success"] is True
+    assert "42" in benign_text["projected"] and "1000" in benign_text["projected"]
+
     # 结构化路径键名本身含凭据时也要脱敏；SAFE_TOKEN_KEY_PARTS 不豁免凭据键。
     cred_key = _invoke(tool, result=json.dumps({"user:secretpass123": "ok", "tokenizer_api_key": "abcDEF123456"}))
     assert cred_key["success"] is True

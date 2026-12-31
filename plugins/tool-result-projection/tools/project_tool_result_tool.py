@@ -70,7 +70,7 @@ CREDENTIAL_KV_VALUE_RE = (
 _SCHEME_REDACTED_RE = r"(?:Bearer|Basic|Token|ApiKey)\s+\[REDACTED\]"
 CREDENTIAL_KV_RE = re.compile(
     r"(?i)(^|[?&\s\"'`,{;(\[|])"
-    r"(?P<key>(?:\\?[\"'])?(?:(?:[a-z0-9_-]*?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|cookie|session|authorization|auth[_-]?token)[a-z0-9_-]*)|authorization|proxy[_-]?authorization|x[_-]?auth[_-]?token|token|private[_-]?key|id[_-]?token|set[_-]?cookie|[a-z0-9_-]{0,32}[_-]key|[a-z0-9_-]{0,32}[_-]secret|[a-z0-9_-]{0,32}[_-]token|token[_-]?(?!budget|count|izer|s\b)[a-z0-9_-]{1,32})(?:\\?[\"'])?)"
+    r"(?P<key>(?:\\?[\"'])?(?:(?:[a-z0-9_-]{0,32}(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|cookie|session|authorization|auth[_-]?token)[a-z0-9_-]{0,32})|authorization|proxy[_-]?authorization|x[_-]?auth[_-]?token|token|private[_-]?key|id[_-]?token|set[_-]?cookie|[a-z0-9_-]{0,32}[_-](?:api[_-]?key|secret|token|password|passwd|cookie|authorization)|[a-z0-9_-]*access[_-]?key|token[_-]?(?!budget|count|izer|s\b)[a-z0-9_-]{1,32})(?:\\?[\"'])?)"
     r"(?P<sep>\\?[\"']?\s*[:=]\s*)"
     r"(?:(?P<q>\\?[\"'])(?!(?:Bearer|Basic|Token|ApiKey)\s|\$\{)(?:\\[\s\S]|(?!(?P=q))[^\\\r\n]){1,256}(?P<close>(?P=q))"
     r"|\\?[\"']?(?!" + _SCHEME_REDACTED_RE + r"|\$\{)" + CREDENTIAL_KV_VALUE_RE + r")"
@@ -78,15 +78,20 @@ CREDENTIAL_KV_RE = re.compile(
 # 只对真正的凭据键（非 Bearer/Basic 等 scheme 前缀）执行 KV 掩码；
 # "Authorization: Bearer <cred>" 交给 CREDENTIAL_VALUE_RE 保留 scheme 处理。
 CREDENTIAL_KV_KEY_RE = re.compile(
-    r"(?i)(?:(?:[a-z0-9_-]*?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|cookie|session|authorization|auth[_-]?token)[a-z0-9_-]*)|authorization|proxy[_-]?authorization|x[_-]?auth[_-]?token|token|private[_-]?key|id[_-]?token|set[_-]?cookie|[a-z0-9_-]{0,32}[_-]key|[a-z0-9_-]{0,32}[_-]secret|[a-z0-9_-]{0,32}[_-]token|token[_-]?(?!budget|count|izer|s\b)[a-z0-9_-]{1,32})\Z"
+    r"(?i)(?:(?:[a-z0-9_-]{0,32}(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|cookie|session|authorization|auth[_-]?token)[a-z0-9_-]{0,32})|authorization|proxy[_-]?authorization|x[_-]?auth[_-]?token|token|private[_-]?key|id[_-]?token|set[_-]?cookie|[a-z0-9_-]{0,32}[_-](?:api[_-]?key|secret|token|password|passwd|cookie|authorization)|[a-z0-9_-]*access[_-]?key|token[_-]?(?!budget|count|izer|s\b)[a-z0-9_-]{1,32})\Z"
 )
 # Basic base64 凭据解码后应为含 ':' 的可打印 user:password；纯字母普通英文（如 Basic authentication）不误伤。
 BASIC_BASE64_RE = re.compile(r"^[A-Za-z0-9+/]{8,}={0,2}$")
-# 键名内嵌凭据（如 {"user:secretpass123": "ok"}）：冒号/等号后的凭据片段。
+# 键名内嵌凭据（如 {"user:secretpass123": "ok"}）：仅匹配凭据形态的密码片段，
+# 排除 URL（://）、host:port（纯数字端口）与时间戳（纯数字）。
 _KEY_CRED_RE = re.compile(r"(?i)(?:^|[?&\s\"'`,{;(\[|])[\w.-]{1,32}[:=](?P<cred>[A-Za-z0-9._~+/=@!$%#&*?-]{6,})")
 
 
 def _looks_like_key_credential(cred: str) -> bool:
+    if cred.isdigit():
+        return False
+    if "://" in cred or re.match(r"^[a-z][a-z0-9+.-]*://", cred, re.IGNORECASE):
+        return False
     return any(ch.isdigit() or ch in "_~+/=@!$%#&*?" for ch in cred) or PURE_ALPHA_CREDENTIAL_RE.match(cred) is not None
 
 
@@ -127,7 +132,7 @@ def _is_sensitive_key(key: str, extra: set[str]) -> bool:
         lowered in DEFAULT_SENSITIVE_KEYS
         or lowered in ("apikey", "secretkey")
         or any(lowered.endswith(suffix) for suffix in (
-            "_token", "_secret", "_password", "_api_key", "_authorization", "_cookie", "_key",
+            "_token", "_secret", "_password", "_api_key", "_authorization", "_cookie", "_access_key",
         ))
         # 已知敏感键作前后缀或居中（含 camelCase 归一化后的 authorizationHeader /
         # cookieValue / sessionData / x_api_key_foo / set_cookie_foo / x_auth_token_foo 等）。
@@ -214,6 +219,11 @@ def _redact_string(
 
     def _kv_sub(match: re.Match[str]) -> str:
         key = match.group("key").strip("'\"").replace('\\"', "").replace("\\'", "").rstrip("\\")
+        if any(safe in _normalize_key(key) for safe in SAFE_TOKEN_KEY_PARTS) and not any(
+            core in _normalize_key(key) for core in ("secret", "password", "passwd", "authorization", "api_key", "apikey",
+                                                    "access_token", "refresh_token", "private_key", "cookie")
+        ):
+            return match.group(0)
         if not (CREDENTIAL_KV_KEY_RE.match(key) or _normalize_key(key) in sensitive_keys):
             return match.group(0)
         return _kv_replace(match)
