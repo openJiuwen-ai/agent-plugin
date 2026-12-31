@@ -515,6 +515,8 @@ def test_yaml_document_markers_block_scalars_and_uppercase_null(tool):
     res = _invoke(tool, config=doc)
     assert res["success"] is True, res
     assert "yaml.syntax" not in _checks(res)
+    # 此处 env 是映射且其中某个键的值为 NULL，不是 env: null 本身。
+    assert "mcp.invalid_env" not in _checks(res)
     findings: list = []
     parsed = _load()._parse_simple_yaml(doc, findings)
     assert parsed["mcp"]["servers"][0]["env"]["NULL_VAL"] is None
