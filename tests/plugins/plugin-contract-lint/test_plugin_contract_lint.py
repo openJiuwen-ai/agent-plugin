@@ -221,6 +221,28 @@ def test_rejects_absolute_skill_dir_and_duplicate_key_flood(tool):
     assert len(res2["errors"]) == res2["error_count"]
 
 
+@pytest.mark.parametrize("field,entry", [
+    ("skills", {"dir": ""}),
+    ("tools", {"file": "", "display_name": {}, "display_description": {}}),
+    ("rails", {"file": "", "display_name": {}, "display_description": {}}),
+])
+def test_large_manifest_caps_findings(tool, field, entry):
+    manifest = {"id": "demo-plugin", field: [dict(entry) for _ in range(2500)]}
+    res = _invoke(tool, plugin_id="demo-plugin", files={"demo-plugin/manifest.json": json.dumps(manifest)})
+    assert res["success"] is False
+    assert res["truncated"] is True
+    assert res["error_count"] == 2000
+    assert len(res["errors"]) == 2000
+
+
+def test_nul_byte_in_declared_python_degrades(tool):
+    files = _good_bundle()
+    files["demo-plugin/tools/demo_tool.py"] = "class DemoTool(Tool):\n    pass\n\x00\n"
+    res = _invoke(tool, plugin_id="demo-plugin", files=files)
+    assert res["success"] is False
+    assert "python.syntax" in _checks(res)
+
+
 def test_stream_yields_one_result(tool):
     async def _run():
         return [x async for x in tool.stream({"plugin_id": "demo-plugin", "files": _good_bundle()})]
