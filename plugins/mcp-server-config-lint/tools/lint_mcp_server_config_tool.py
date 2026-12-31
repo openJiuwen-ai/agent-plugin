@@ -74,8 +74,13 @@ def _strip_inline_comment(text: str) -> str:
 def _parse_simple_yaml(text: str, findings: list[dict[str, Any]]) -> Any:
     """Parse a restricted YAML subset (mappings/lists/scalars) without PyYAML.
 
-    Stack frames are ``(indent, node, kind)``: for mappings ``indent`` is the
-    column of keys; for lists ``indent`` is the column of ``- `` markers.
+    Stack frames are ``(indent, node, kind)``:
+    - ``"map"``: ``indent`` is the column of the parent key; keys of this
+      mapping sit strictly deeper than ``indent``.
+    - ``"list"``: ``indent`` is the column of ``- `` markers.
+    - ``"map_item"``: ``indent`` is the column of the ``- `` marker that
+      started the ``- key: ...`` item; keys deeper than that column (or at
+      the same column for a ``key:`` line) belong to the item.
     """
     lines = [(i + 1, raw.rstrip("\r")) for i, raw in enumerate(text.splitlines())]
     entries = []
@@ -101,14 +106,14 @@ def _parse_simple_yaml(text: str, findings: list[dict[str, Any]]) -> Any:
             elif kind == "map_item":
                 # Keys of a "- key: ..." item sit at the item's own column;
                 # a shallower line ends that item (and its parent list).
+                # A same-indent "- " is allowed (PyYAML-valid unindented list).
+                if indent > top_indent or (not is_seq_item and indent == top_indent):
+                    return
+            elif kind == "map":
+                # A nested mapping's keys are strictly deeper than its parent
+                # key's column; a same-indent line closes the child mapping.
                 if indent > top_indent:
                     return
-                else:
-                    # Mapping keys belong to the frame when the next line is a
-                    # same-indent or deeper "key:" (not a "- " list item);
-                    # a same-indent "- " is allowed (PyYAML-valid unindented list).
-                    if indent > top_indent or (not is_seq_item and indent >= top_indent):
-                        return
             stack.pop()
 
     for pos, (lineno, indent, content) in enumerate(entries):
@@ -149,16 +154,18 @@ def _parse_simple_yaml(text: str, findings: list[dict[str, Any]]) -> Any:
             depths[key] = indent
             child: Any = None
             kind = "map"
-            child_indent = indent
             if pos + 1 < len(entries):
                 nxt_indent, nxt_content = entries[pos + 1][1], entries[pos + 1][2]
                 if nxt_content.startswith("- ") and nxt_indent >= indent:
-                    child, kind, child_indent = [], "list", nxt_indent
+                    child, kind = [], "list"
                 elif nxt_indent >= indent and not nxt_content.startswith("- "):
-                    child, kind, child_indent = {}, "map", nxt_indent
+                    child, kind = {}, "map"
             parent[key] = child
             if child is not None:
-                stack.append((child_indent, child, kind))
+                # For both maps and lists, the frame records the parent key's
+                # column: map keys must be strictly deeper, while "- " items
+                # may sit at the same column as their key (PyYAML-valid).
+                stack.append((indent, child, kind))
         elif ":" in content:
             key, raw_val = content.split(":", 1)
             key = key.strip()

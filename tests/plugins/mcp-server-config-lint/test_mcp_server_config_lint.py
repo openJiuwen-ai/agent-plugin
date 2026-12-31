@@ -312,3 +312,51 @@ def test_yaml_duplicate_keys_reported_only_at_same_indent(tool):
     )
     res = _invoke(tool, config=ok)
     assert res["success"] is True, res
+
+
+def test_yaml_three_level_nested_mapping_is_preserved(tool):
+    """A 'key:'-only chain must keep nested maps instead of flattening to root."""
+    mod = _load()
+    findings: list[dict] = []
+    parsed = mod._parse_simple_yaml(
+        "mcp:\n  servers:\n    local:\n      transport: bogus\n      command: \"\"\n",
+        findings,
+    )
+    assert parsed == {"mcp": {"servers": {"local": {"transport": "bogus", "command": ""}}}}
+    assert findings == []
+
+    res = _invoke(tool, config="mcp:\n  servers:\n    local:\n      transport: bogus\n      command: \"\"\n")
+    assert res["success"] is False
+    assert "mcp.invalid_transport" in _checks(res)
+    assert "mcp.missing_url" in _checks(res)
+    assert "yaml.syntax" not in _checks(res)
+    assert res["server_count"] == 1
+
+    valid = (
+        "mcp:\n"
+        "  servers:\n"
+        "    local:\n"
+        "      transport: stdio\n"
+        "      command: python\n"
+        "    remote:\n"
+        "      transport: sse\n"
+        "      url: https://example.com/mcp\n"
+        "      allowed_tools:\n"
+        "        - \"fs:read_file\"\n"
+        "        - -Dfoo:bar\n"
+        "      command: unused\n"
+    )
+    good = _invoke(tool, config=valid)
+    assert good["success"] is True, good
+    assert good["server_count"] == 2
+    assert "yaml.duplicate_key" not in _checks(good)
+
+    dup = (
+        "mcp:\n"
+        "  servers:\n"
+        "    local:\n"
+        "      transport: stdio\n"
+        "      command: python\n"
+        "      transport: sse\n"
+    )
+    assert "yaml.duplicate_key" in _checks(_invoke(tool, config=dup))
