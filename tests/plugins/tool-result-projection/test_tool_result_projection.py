@@ -434,3 +434,11 @@ def test_rail_hook_is_async_and_overridden(rail_module):
     rail = rail_module.ToolResultBudgetRail()
     assert inspect.iscoroutinefunction(type(rail).before_model_call)
     assert getattr(type(rail), "before_model_call", None) is not getattr(DeepAgentRail, "before_model_call", None)
+
+
+def test_uppercase_scheme_and_bare_kv_keys_are_redacted(tool):
+    text = "BEARER abcdefgh12345678 ?token=abcdefgh12345678 private_key=abcdefgh12345678 id_token=abcdefgh12345678"
+    res = _invoke(tool, result=text)
+    assert res["success"] is True
+    assert "abcdefgh12345678" not in res["projected"]
+    assert res["projected"].count("[REDACTED]") >= 4

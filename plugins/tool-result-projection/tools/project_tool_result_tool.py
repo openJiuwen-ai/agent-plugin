@@ -43,14 +43,15 @@ SAFE_TOKEN_KEY_PARTS = ("max_tokens", "token_count", "tokenizer", "token_budget"
 # 凭据体（如 Bearer/Token/ApiKey 后跟的长字母 token）单独判定，避免
 # "Basic configuration" / "Token budget" 等普通英文误伤。
 CREDENTIAL_VALUE_RE = re.compile(
-    r"\b(?P<scheme>Bearer|Basic|Token|ApiKey|bearer|basic|token|apikey)\s+[\"']?(?P<cred>[A-Za-z0-9._~+/=-]{8,})[\"']?"
+    r"\b(?P<scheme>Bearer|Basic|Token|ApiKey)\s+[\"']?(?P<cred>[A-Za-z0-9._~+/=-]{8,})[\"']?",
+    re.IGNORECASE,
 )
 PURE_ALPHA_CREDENTIAL_RE = re.compile(r"^[A-Za-z]{16,}$")
 # KV 兜底：[?&\s"'`{,^ -] 前缀覆盖串首、查询串、连字符前缀与内嵌 JSON 片段（含引号前的键）。
 # 键名支持常见凭据键及其前缀/后缀扩展（如 SecretAccessKey、x-api-key、api_key）。
 CREDENTIAL_KV_RE = re.compile(
     r"(?i)(^|[?&\s\"'`,{-])"
-    r"(?P<key>[\"']?(?:[a-z0-9_-]*?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|cookie|session)[a-z0-9_-]*)[\"']?)"
+    r"(?P<key>[\"']?(?:(?:[a-z0-9_-]*?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|cookie|session)[a-z0-9_-]*)|token|private[_-]?key|id[_-]?token|set[_-]?cookie)[\"']?)"
     r"\s*[:=]\s*[\"']?(?P<cred>[A-Za-z0-9._~+/=-]{8,})"
 )
 # Basic base64 凭据解码后应为含 ':' 的可打印 user:password；纯字母普通英文（如 Basic authentication）不误伤。
