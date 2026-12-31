@@ -711,6 +711,11 @@ def test_embedded_json_and_repeated_kv_do_not_blow_up(tool):
         assert custom_variant["success"] is True
         assert "abcDEF123456" not in custom_variant["projected"]
 
+    # 结构化路径 session 等敏感键与文本路径判定一致。
+    session_payload = _invoke(tool, result=json.dumps({"session": "sess123456789", "session_id": "sess123456789"}))
+    assert session_payload["success"] is True
+    assert all(json.loads(session_payload["projected"])[k] == "[REDACTED]" for k in ("session", "session_id"))
+
     # 敏感词位于前缀的键名也要掩码，分隔符 ; ( [ | 后的凭据也要脱敏。
     prefixed = _invoke(tool, result=json.dumps({"secretValue": _DUMMY_SECRET, "passwordHash": _DUMMY_SECRET, "tokenValue": _DUMMY_SECRET}))
     assert prefixed["success"] is True

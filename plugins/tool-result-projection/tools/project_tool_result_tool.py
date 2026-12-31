@@ -36,6 +36,10 @@ DEFAULT_SENSITIVE_KEYS = (
     "passwd",
     "cookie",
     "set_cookie",
+    "session",
+    "session_id",
+    "sessionid",
+    "x_auth_token",
     "private_key",
 )
 SAFE_TOKEN_KEY_PARTS = ("max_tokens", "token_count", "tokenizer", "token_budget", "tokens_used")
