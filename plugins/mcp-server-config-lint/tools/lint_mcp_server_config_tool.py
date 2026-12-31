@@ -25,20 +25,52 @@ VALID_TRANSPORTS = {"stdio", "streamable-http", "sse", "http", "websocket"}
 # 有界前缀/值长度：避免无界 [A-Za-z0-9_-]* 在每个起始位置回溯成 O(n^2)，
 # 导致上限 10 万字符的大配置阻塞事件循环。
 # 取值允许 @ ! $ % # & * ? ~ , ; : ( ) [ ] 等口令常见符号，避免含特殊字符的明文口令漏报；
-# 长度仍设上界（1..128）且有关键字线性预筛，不会引入 O(n^2) 回溯。
+# 长度设上界（8..128）并要求完整的凭据键名，避免 author / auth_mode / token_ttl 等合法配置误报。
 SECRET_VALUE_CHARS = r"A-Za-z0-9_\-./+=@!$%#&*?~,;:()\[\]"
-SECRET_RE = re.compile(
-    r"(?i)(?:[A-Za-z0-9_-]{0,32}[_-])?(?:api[_-]?key|secret|access[_-]?token|password|passwd|authorization)[" + SECRET_VALUE_CHARS + r"]{0,32}"
-    r"['\"]?\s*[:=]\s*['\"]?(?!\$\{)[" + SECRET_VALUE_CHARS + r"]{1,128}"
-    r"|-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----|\bAKIA[0-9A-Z]{16}\b"
-    r"|\bgh[pousr]_[A-Za-z0-9]{30,64}\b|\bBearer\s+[A-Za-z0-9._~+/=-]{1,128}"
-    r"|\b[A-Za-z0-9_.-]{0,32}(?:token|apikey|api_key|auth|credential|private_key)[A-Za-z0-9_.-]{0,32}"
-    r"['\"]?\s*[:=]\s*['\"]?(?!\$\{)[" + SECRET_VALUE_CHARS + r"]{1,128}"
+SECRET_KV_RE = re.compile(r'"(?P<key>[A-Za-z0-9_.\-]{1,128})"\s*:\s*"(?P<val>[^"\\]{0,256})"')
+SECRET_VALUE_RE = re.compile(r"(?!\$\{)[" + SECRET_VALUE_CHARS + r"]{8,128}\Z")
+BEARER_RE = re.compile(r"\bBearer\s+[A-Za-z0-9._~+/=-]{8,128}", re.IGNORECASE)
+INLINE_SECRET_RE = re.compile(
+    r"(?i)(?:^|[?&\s\"'`,{])"
+    r"(?P<key>[A-Za-z0-9_-]{0,32}(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|authorization|auth[_-]?token|token|private[_-]?key))"
+    r"['\"]?\s*[:=]\s*['\"]?(?!\$\{)[" + SECRET_VALUE_CHARS + r"]{8,128}"
 )
-# 正则关键字锚点：先线性扫描这些字面量是否存在，再运行 SECRET_RE，
+PRIVATE_KEY_RE = re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----")
+AWS_KEY_RE = re.compile(r"\bAKIA[0-9A-Z]{16}\b")
+GITHUB_TOKEN_RE = re.compile(r"\bgh[pousr]_[A-Za-z0-9]{30,64}\b")
+# 正则关键字锚点：先线性扫描这些字面量是否存在，再运行结构化凭据检查，
 # 保证几乎不含凭据候选的长配置可在 O(n) 内跳过正则回溯。
 SECRET_KEYWORDS = ("api", "secret", "token", "password", "passwd", "authorization", "auth", "credential", "private_key", "key", "akia", "ghp", "gho", "ghu", "ghs", "ghr", "bearer")
 ENV_REF_RE = re.compile(r"^\$\{[A-Za-z_][A-Za-z0-9_]*\}$")
+_SECRET_KEY_EXACT = frozenset({
+    "api_key", "apikey", "api_secret", "api_token", "access_key", "access_token",
+    "refresh_token", "id_token", "auth_token", "authorization", "proxy_authorization",
+    "x_api_key", "x_auth_token", "secret", "secret_key", "secretkey", "client_secret",
+    "password", "passwd", "private_key", "privatekey", "cookie", "set_cookie",
+    "session", "token", "credential",
+})
+_SECRET_KEY_SUFFIXES = (
+    "_api_key", "_apikey", "_api_secret", "_api_token", "_access_key", "_access_token",
+    "_refresh_token", "_id_token", "_auth_token", "_authorization", "_secret",
+    "_secret_key", "_secretkey", "_password", "_passwd", "_private_key", "_privatekey",
+    "_cookie", "_token", "_credential",
+)
+
+
+def _normalize_secret_key(key: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", key.lower()).strip("_")
+
+
+def _is_secret_key(key: str) -> bool:
+    """Only complete credential-shaped key names count as secret fields."""
+    k = _normalize_secret_key(key)
+    return k in _SECRET_KEY_EXACT or k.endswith(_SECRET_KEY_SUFFIXES)
+
+
+def _looks_like_secret_value(value: str) -> bool:
+    if value.startswith("${") or value.lower() in ("", "null", "none", "undefined", "true", "false"):
+        return False
+    return SECRET_VALUE_RE.match(value) is not None
 
 
 def _contains_plaintext_secret(serialized: str) -> bool:
@@ -46,7 +78,16 @@ def _contains_plaintext_secret(serialized: str) -> bool:
     lowered = serialized.lower()
     if not any(kw in lowered for kw in SECRET_KEYWORDS):
         return False
-    return SECRET_RE.search(serialized) is not None
+    for match in SECRET_KV_RE.finditer(serialized):
+        if _is_secret_key(match.group("key")) and _looks_like_secret_value(match.group("val")):
+            return True
+    return bool(
+        BEARER_RE.search(serialized)
+        or PRIVATE_KEY_RE.search(serialized)
+        or AWS_KEY_RE.search(serialized)
+        or GITHUB_TOKEN_RE.search(serialized)
+        or INLINE_SECRET_RE.search(serialized)
+    )
 
 
 def _strip_inline_comment(text: str) -> str:
@@ -104,8 +145,19 @@ def _parse_simple_yaml(text: str, findings: list[dict[str, Any]]) -> Any:
         if not raw.strip() or raw.lstrip().startswith("#"):
             continue
         content = _strip_inline_comment(raw.strip())
+        if content in ("---", "..."):
+            # YAML document markers are valid and do not carry config keys.
+            continue
         if content:
             entries.append((lineno, len(raw) - len(raw.lstrip(" ")), content))
+
+    def _consume_block_scalar(pos: int, parent_indent: int) -> str:
+        """Consume deeper lines of a ``|`` / ``>`` block scalar as one string."""
+        parts: list[str] = []
+        while pos < len(entries) and entries[pos][1] > parent_indent:
+            parts.append(entries[pos][2])
+            pos += 1
+        return "\n".join(parts)
 
     root: dict[str, Any] = {}
     stack: list[tuple[int, Any, str]] = [(-1, root, "map")]
@@ -132,7 +184,10 @@ def _parse_simple_yaml(text: str, findings: list[dict[str, Any]]) -> Any:
                     return
             stack.pop()
 
+    skip_until = 0
     for pos, (lineno, indent, content) in enumerate(entries):
+        if pos < skip_until:
+            continue
         is_seq_item = content.startswith("- ")
         _attach(indent, is_seq_item)
         parent = stack[-1][1]
@@ -149,10 +204,26 @@ def _parse_simple_yaml(text: str, findings: list[dict[str, Any]]) -> Any:
             )
             if is_map:
                 key = _p.strip()
-                item: Any = {key: _scalar(_tail.strip())}
-                key_depths.setdefault(id(item), {})[key] = indent + 2
+                key_col = indent + 2
+                tail = _tail.strip()
+                item: Any = {key: _scalar(tail)}
+                key_depths.setdefault(id(item), {})[key] = key_col
                 parent.append(item)
                 stack.append((indent, item, "map_item"))
+                if tail in ("|", ">", "|-", ">-", "|+", ">+"):
+                    consumed = 0
+                    while pos + 1 + consumed < len(entries) and entries[pos + 1 + consumed][1] > key_col:
+                        consumed += 1
+                    item[key] = _consume_block_scalar(pos + 1, key_col)
+                    skip_until = pos + 1 + consumed
+                elif tail == "" and pos + 1 < len(entries):
+                    nxt_indent, nxt_content = entries[pos + 1][1], entries[pos + 1][2]
+                    if nxt_content.startswith("- ") and nxt_indent >= key_col:
+                        item[key] = []
+                        stack.append((key_col, item[key], "list"))
+                    elif nxt_indent > key_col and not nxt_content.startswith("- "):
+                        item[key] = {}
+                        stack.append((key_col, item[key], "map"))
             else:
                 parent.append(_scalar(item_body))
             continue
@@ -185,7 +256,15 @@ def _parse_simple_yaml(text: str, findings: list[dict[str, Any]]) -> Any:
             if depths.get(key) == indent:
                 findings.append({"severity": "error", "check": "yaml.duplicate_key", "line": lineno, "message": f"重复 YAML 键 {key!r}"})
             depths[key] = indent
-            parent[key] = _scalar(raw_val.strip())
+            val = raw_val.strip()
+            if val in ("|", ">", "|-", ">-", "|+", ">+"):
+                consumed = 0
+                while pos + 1 + consumed < len(entries) and entries[pos + 1 + consumed][1] > indent:
+                    consumed += 1
+                parent[key] = _consume_block_scalar(pos + 1, indent)
+                skip_until = pos + 1 + consumed
+            else:
+                parent[key] = _scalar(val)
         else:
             findings.append({
                 "severity": "error",
@@ -197,7 +276,7 @@ def _parse_simple_yaml(text: str, findings: list[dict[str, Any]]) -> Any:
 
 
 def _scalar(raw: str) -> Any:
-    if raw in ("", "null", "~", "None"):
+    if raw in ("", "null", "Null", "NULL", "~", "None"):
         return None
     if raw.lower() in ("true", "false"):
         return raw.lower() == "true"

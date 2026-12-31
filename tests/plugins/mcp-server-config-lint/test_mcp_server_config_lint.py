@@ -458,3 +458,64 @@ def test_secret_with_special_chars_is_detected(tool):
     res = _invoke(tool, config=config)
     assert res["success"] is False
     assert "mcp.plaintext_secret" in _checks(res)
+
+
+def test_legitimate_non_credential_fields_are_not_plaintext_secrets(tool):
+    """Keyword-substring / min-length=1 matching must not flag ordinary config fields."""
+    cfg = {"mcp": {"servers": [{"name": "s1", "transport": "stdio", "command": "python",
+                                "author": "Alice",
+                                "args": ["-Dapi_key=debug"],
+                                "env": {"AUTHOR": "Alice", "AUTH_MODE": "oauth2",
+                                        "TOKEN_TTL": "300", "PATH": "/usr/bin",
+                                        "MY_SECRET_KEY": "${MY_SECRET_KEY}"}}]}}
+    res = _invoke(tool, config=cfg)
+    assert res["success"] is True, res
+    assert "mcp.plaintext_secret" not in _checks(res)
+
+
+def test_yaml_list_item_first_key_nested_block(tool):
+    """A '- key:' first entry may itself own a nested mapping or sequence."""
+    yaml_text = (
+        "mcp:\n"
+        "  servers:\n"
+        "    - env:\n"
+        "        PATH: /usr/bin\n"
+        "      name: s1\n"
+        "      transport: stdio\n"
+        "      command: python\n"
+        "    - args:\n"
+        "        - --verbose\n"
+        "      name: s2\n"
+        "      transport: stdio\n"
+        "      command: python\n"
+    )
+    res = _invoke(tool, config=yaml_text)
+    assert res["success"] is True, res
+    assert res["server_count"] == 2
+    assert "mcp.invalid_env" not in _checks(res)
+    assert "yaml.syntax" not in _checks(res)
+
+
+def test_yaml_document_markers_block_scalars_and_uppercase_null(tool):
+    """Document markers, block scalars and NULL spellings must parse cleanly."""
+    doc = (
+        "---\n"
+        "mcp:\n"
+        "  servers:\n"
+        "    - name: s1\n"
+        "      transport: stdio\n"
+        "      command: python\n"
+        "      description: |\n"
+        "        line one: value\n"
+        "        line two: value\n"
+        "      env:\n"
+        "        NULL_VAL: NULL\n"
+        "...\n"
+    )
+    res = _invoke(tool, config=doc)
+    assert res["success"] is True, res
+    assert "yaml.syntax" not in _checks(res)
+    findings: list = []
+    parsed = _load()._parse_simple_yaml(doc, findings)
+    assert parsed["mcp"]["servers"][0]["env"]["NULL_VAL"] is None
+    assert "line one: value" in parsed["mcp"]["servers"][0]["description"]
