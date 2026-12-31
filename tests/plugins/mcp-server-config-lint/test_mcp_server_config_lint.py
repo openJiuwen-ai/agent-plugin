@@ -564,3 +564,7 @@ def test_escaped_secret_url_credential_quoted_yaml_keys_and_null_env(tool):
     null_env = {"mcp": {"servers": [{"name": "s1", "command": "python", "env": None}]}}
     res4 = _invoke(tool, config=null_env)
     assert "mcp.invalid_env" in _checks(res4)
+
+    # JSON 引号紧跟凭据值末尾时也不漏报。
+    inline_quoted = '{"mcp": {"servers": [{"name": "s1", "command": "python", "env": {"TOKEN": "sk-abcdefgh123456"}}]}}'
+    assert "mcp.plaintext_secret" in _checks(_invoke(tool, config=inline_quoted))

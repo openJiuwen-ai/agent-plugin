@@ -38,7 +38,7 @@ INLINE_SECRET_RE = re.compile(
     r"(?P<key>(?:[A-Za-z0-9]{0,32}[_-])?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|authorization|auth[_-]?token|token|private[_-]?key|cookie|session))"
     r"['\"]?\s*[:=]\s*"
     r"(?:(?P<q>['\"])(?!\$\{)(?:\\.|(?!(?P=q))[" + SECRET_INLINE_VALUE_CHARS + r"]){8,128}(?P=q)"
-    r"|(?!\$\{)[" + SECRET_BARE_VALUE_CHARS + r"]{8,128}(?=[\s,;\]}\r\n]|\Z))"
+    r"|(?!\$\{)[" + SECRET_BARE_VALUE_CHARS + r"]{8,128}(?=[\s,;\]}\"'\r\n]|\Z))"
 )
 URL_CREDENTIAL_RE = re.compile(r"\b[a-z][a-z0-9+.-]*://[^\s/'\"@]{1,128}:[^\s/'\"@]{1,128}@")
 PRIVATE_KEY_RE = re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----")
