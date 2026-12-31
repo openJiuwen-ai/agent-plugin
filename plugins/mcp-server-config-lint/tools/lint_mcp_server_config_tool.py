@@ -38,10 +38,10 @@ INLINE_SECRET_RE = re.compile(
     r"(?i)(?:^|[?&\s\"'`,{])"
     r"(?P<key>(?:[A-Za-z0-9]{0,32}[_-])?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|authorization|auth[_-]?token|token|private[_-]?key|cookie|session))"
     r"['\"]?\s*[:=]\s*"
-    r"(?:(?P<q>['\"])(?!\$\{)(?:\\.|(?!(?P=q))[^\r\n]){8,2048}(?P=q)"
+    r"(?:(?P<q>['\"])(?!\$\{)(?>(?:\\.|(?!(?P=q))[^\r\n])){8,2048}(?P=q)"
     r"|(?!\$\{)[" + SECRET_BARE_VALUE_CHARS + r"]{8,2048}(?=[\s,;\]}\"'\r\n]|\Z))"
 )
-URL_CREDENTIAL_RE = re.compile(r"\b[a-z][a-z0-9+.-]*://[^\s/'\"@]{1,128}:[^\s/'\"@]{1,2048}@")
+URL_CREDENTIAL_RE = re.compile(r"\b[a-z][a-z0-9+.-]*://(?!\$\{)[^\s/'\"@]{1,128}:(?!\$\{)[^\s/'\"@]{1,2048}@")
 PRIVATE_KEY_RE = re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----")
 AWS_KEY_RE = re.compile(r"\bAKIA[0-9A-Z]{16}\b")
 GITHUB_TOKEN_RE = re.compile(r"\bgh[pousr]_[A-Za-z0-9]{30,64}\b")
