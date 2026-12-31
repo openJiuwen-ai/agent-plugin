@@ -20,6 +20,7 @@ JiuwenSwarm（九问蜂群）**官方 plugin 插件包集合仓**：对应 Hub �
 | [bee-pet](./plugins/bee-pet) | 1.0.0 | Life | 1 tool | 可爱飞舞的桌面宠物小蜜蜂，翅膀扇动、贝塞尔曲线随机漂移、点击气泡互动、系统托盘控制。 |
 | [example-plugin](./plugins/example-plugin) | 1.0.0 | Engineering | 1 skill + 1 tool + 1 rail | 官方参考插件：用 skill 指导、tool 执行、rail 监听三类组件演示插件包的标准写法。 |
 | [image-ocr](./plugins/image-ocr) | 1.0.0 | Engineering | 1 tool | 纯本地离线图片 OCR 插件，提取图片文字与文字块坐标（版面分析），数据不出本机。 |
+| [meeting-notes-digest](./plugins/meeting-notes-digest) | 1.0.0 | Engineering | 1 skill + 1 tool | 把会议记录整理为结构化 Markdown 纪要，提取议题、决议与待办并保留行号。 |
 | [web-to-markdown](./plugins/web-to-markdown) | 1.0.0 | Engineering | 1 skill + 1 tool | 把网页正文抓取并转换为结构化 Markdown 笔记，支持保存与二次编辑，适合知识整理与收藏归档。 |
 <!-- catalog:end -->
 

@@ -1,0 +1,70 @@
+{
+  "version": "1.0.0",
+  "package_type": "plugin",
+  "id": "meeting-notes-digest",
+  "name": "会议记录整理",
+  "description": "把杂乱的会议记录或聊天纪要整理为结构化 Markdown 纪要，提取待办、决策与议题，纯本地确定性生成。",
+  "display_name": {
+    "en": "Meeting Notes Digest",
+    "zh": "会议记录整理"
+  },
+  "display_description": {
+    "en": "Turn raw meeting notes or chat logs into a structured Markdown digest with decisions, action items and topics; deterministic, offline and dependency-free.",
+    "zh": "把会议记录整理为结构化 Markdown 纪要，提取议题、决议与待办并保留行号。"
+  },
+  "category": "Engineering",
+  "source": "local",
+  "avatar": "",
+  "default_init_input": {
+    "zh": "把这份会议记录整理成 Markdown 纪要：\n1. 确定下周三前完成插件热加载联调\n2. 张三负责补充回归测试\nTODO: 更新 catalog.json",
+    "en": "Turn these meeting notes into a Markdown digest:\n1. Agree to finish plugin hot-load integration by next Wednesday\n2. Zhang San will add regression tests\nTODO: update catalog.json"
+  },
+  "tags": [
+    {
+      "en": "Meeting Notes",
+      "zh": "会议纪要"
+    },
+    {
+      "en": "Action Items",
+      "zh": "待办提取"
+    },
+    {
+      "en": "Markdown",
+      "zh": "Markdown"
+    }
+  ],
+  "quick_inputs": [
+    {
+      "en": "Turn these meeting notes into a Markdown digest:\n1. Agree to finish plugin hot-load integration by next Wednesday\n2. Zhang San will add regression tests\nTODO: update catalog.json",
+      "zh": "把这份会议记录整理成 Markdown 纪要：\n1. 确定下周三前完成插件热加载联调\n2. 张三负责补充回归测试\nTODO: 更新 catalog.json"
+    },
+    {
+      "en": "Extract all action items and decisions from this chat log: [paste notes]",
+      "zh": "从这段讨论记录里提取所有待办和已定结论：[粘贴记录]"
+    },
+    {
+      "en": "Summarize these standup notes into topics, decisions and TODOs: [paste notes]",
+      "zh": "把这份站会记录按议题、决议、待办三段整理：[粘贴记录]"
+    }
+  ],
+  "skills": [
+    {
+      "dir": "./skills/meeting-notes-digest",
+      "mode": "all"
+    }
+  ],
+  "tools": [
+    {
+      "file": "tools/digest_meeting_notes_tool.py",
+      "class": "DigestMeetingNotesTool",
+      "display_name": {
+        "en": "Structured Meeting Digest",
+        "zh": "结构化会议纪要工具"
+      },
+      "display_description": {
+        "en": "Classifies raw note lines into topics, decisions, action items and TODOs, returning a Markdown digest with source line numbers.",
+        "zh": "将原始记录行分类为议题、决议、待办与 TODO，输出带原文行号依据的 Markdown 纪要。"
+      }
+    }
+  ]
+}
