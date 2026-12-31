@@ -35,7 +35,9 @@ BEARER_RE = re.compile(r"\bBearer\s+[A-Za-z0-9._~+/=-]{8,128}", re.IGNORECASE)
 INLINE_SECRET_RE = re.compile(
     r"(?i)(?:^|[?&\s\"'`,{])"
     r"(?P<key>[A-Za-z0-9_-]{0,32}(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|authorization|auth[_-]?token|token|private[_-]?key))"
-    r"['\"]?\s*[:=]\s*['\"]?(?!\$\{)[" + SECRET_INLINE_VALUE_CHARS + r"]{8,128}"
+    r"['\"]?\s*[:=]\s*"
+    r"(?:(?P<q>['\"])(?!\$\{)(?:\\.|(?!(?P=q))[" + SECRET_INLINE_VALUE_CHARS + r"]){8,128}(?P=q)"
+    r"|(?!\$\{)[" + SECRET_INLINE_VALUE_CHARS + r"]{8,128})"
 )
 URL_CREDENTIAL_RE = re.compile(r"\b[a-z][a-z0-9+.-]*://[^\s/'\"@]{1,128}:[^\s/'\"@]{1,128}@")
 PRIVATE_KEY_RE = re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----")
@@ -82,10 +84,13 @@ def _contains_plaintext_secret(serialized: str) -> bool:
     if not any(kw in lowered for kw in SECRET_KEYWORDS):
         return False
     for match in SECRET_KV_RE.finditer(serialized):
-        if _is_secret_key(match.group("key")) and _looks_like_secret_value(match.group("val")):
+        key = match.group("key")
+        if not _is_secret_key(key):
+            continue
+        raw_val = match.group("val")
+        if _looks_like_secret_value(raw_val):
             return True
         # 含 \" / \\ 转义的 JSON 值同样按解码后的文本检测，避免转义凭据漏报。
-        raw_val = match.group("val")
         if "\\" in raw_val:
             try:
                 decoded = json.loads('"' + raw_val + '"')

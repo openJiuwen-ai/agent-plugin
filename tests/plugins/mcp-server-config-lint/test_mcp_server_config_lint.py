@@ -529,6 +529,14 @@ def test_escaped_secret_url_credential_quoted_yaml_keys_and_null_env(tool):
     assert res["success"] is False
     assert "mcp.plaintext_secret" in _checks(res)
 
+    escaped_inline = 'mcp:\n  servers:\n    - name: s1\n      command: python\n      env:\n        API_PASSWORD: "p@ss\\"word123"\n'
+    res_inline = _invoke(tool, config=escaped_inline)
+    assert "mcp.plaintext_secret" in _checks(res_inline)
+
+    benign_escaped = {"mcp": {"servers": [{"name": "s1", "command": "python",
+                                          "env": {"NOTE": 'a "quoted" note with \\ backslash'}}]}}
+    assert "mcp.plaintext_secret" not in _checks(_invoke(tool, config=benign_escaped))
+
     url_cfg = {"mcp": {"servers": [{"name": "s1", "transport": "streamable-http",
                                     "url": "https://user:secretpass123@host/mcp"}]}}
     res2 = _invoke(tool, config=url_cfg)
