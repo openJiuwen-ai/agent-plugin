@@ -209,6 +209,9 @@ def _largest_fuzzy_cluster(
     if not clauses or len(clauses) > FUZZY_CLUSTER_MAX_CLAUSES:
         return None
     keys = [_fuzzy_clause_key(clause) for clause in clauses]
+    # Each distinct character absent on the other side costs at least
+    # one unmatched character. Colliding buckets can only weaken this bound.
+    masks = [sum(1 << bucket for bucket in {ord(c) % 256 for c in key}) for key in keys]
     n = len(clauses)
     parent = list(range(n))
 
@@ -228,6 +231,12 @@ def _largest_fuzzy_cluster(
                 continue
             # ratio <= 2*min/(len_i+len_j); skip impossible pairs cheaply.
             if 2 * min(len(ki), len(kj)) / (len(ki) + len(kj)) < sim_threshold:
+                continue
+            possible = min(
+                len(ki) - (masks[i] & ~masks[j]).bit_count(),
+                len(kj) - (masks[j] & ~masks[i]).bit_count(),
+            )
+            if 2 * possible / (len(ki) + len(kj)) < sim_threshold:
                 continue
             if SequenceMatcher(None, ki, kj).ratio() >= sim_threshold:
                 ri, rj = find(i), find(j)

@@ -55,6 +55,7 @@ def plan(data, window):
     last = state.get("evaluated_end", 0)
     next_literal = state.get("next_literal", START)
     hit = None
+    excerpt_start = max(window.start, end - WINDOW)
     if end >= next_literal or data.final:
         hit = literal(window.text[-WINDOW:], end - min(len(window.text), WINDOW))
         next_literal = end + STEP
@@ -67,9 +68,10 @@ def plan(data, window):
     )
     start = max(last, window.start)
     if not hit and semantic_due:
+        excerpt_start = start
         hit = literal(window.text[start - window.start :], start)
     if hit:
-        payload = {"check_type": "review", "evidence": hit}
+        payload = {"check_type": "review", "evidence": hit, "start": excerpt_start}
     elif semantic_due:
         payload = {"check_type": "semantic", "start": start}
     if payload:
