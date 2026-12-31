@@ -133,21 +133,22 @@ def _redact_string(
         except (json.JSONDecodeError, RecursionError):
             inner = None
         if inner is not None:
-            return json.dumps(
-                _project(
-                    inner,
-                    depth=depth + 1,
-                    max_array_items=max_array_items,
-                    max_object_keys=max_object_keys,
-                    max_depth=max_depth,
-                    max_chars=max_chars,
-                    sensitive_keys=sensitive_keys,
-                    stats=stats,
-                    nested=True,
-                ),
-                ensure_ascii=False,
-                default=str,
+            projected_inner = _project(
+                inner,
+                depth=depth + 1,
+                max_array_items=max_array_items,
+                max_object_keys=max_object_keys,
+                max_depth=max_depth,
+                max_chars=max_chars,
+                sensitive_keys=sensitive_keys,
+                stats=stats,
+                nested=True,
             )
+            rendered = json.dumps(projected_inner, ensure_ascii=False, default=str)
+            if len(rendered) > max_chars:
+                stats["chars_truncated"] += len(rendered) - max_chars
+                return rendered[:max_chars] + "...[TRUNCATED]"
+            return rendered
 
     def _sub(match: re.Match[str]) -> str:
         # 真实凭据通常含数字或专用符号；16+ 位纯字母凭据体（Bearer/Token/ApiKey 场景）

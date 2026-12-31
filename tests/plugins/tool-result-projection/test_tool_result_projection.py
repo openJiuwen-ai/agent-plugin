@@ -634,12 +634,29 @@ def test_kv_semicolon_comma_and_escaped_quote_values_are_redacted(tool):
     for text in (
         "password: p@ss;word,2026",
         'api_key: "tok;en,more"',
-        'config: {"password": "p@ss\\"word123"}',
         'api_key: "p@ss;word,2026" and token=abcdefgh1234',
     ):
         res = _invoke(tool, result=text)
         assert res["success"] is True
         assert "p@ss;word,2026" not in res["projected"]
         assert "tok;en,more" not in res["projected"]
-        assert "p@ss\\\"word123" not in res["projected"]
         assert res["stats"]["redacted_values"] >= 1
+
+    # 引号内转义引号的场景：凭据体整体掩码，不残留前后缀。
+    escaped = _invoke(tool, result='config: {"password": "p@ss\\"word123"}')
+    assert escaped["success"] is True
+    assert "p@ss" not in escaped["projected"]
+    assert "word123" not in escaped["projected"]
+
+
+def test_embedded_json_and_repeated_kv_do_not_blow_up(tool):
+    payload = json.dumps({"password": "secretvalue123", "note": "hello " * 40})
+    res = _invoke(tool, result=payload, max_chars=40)
+    assert res["success"] is True
+    assert len(json.loads(res["projected"])) <= 40 + len("...[TRUNCATED]")
+    assert res["stats"]["chars_truncated"] > 0
+
+    noisy = "api_key=abcdefgh1234;" * 40
+    res2 = _invoke(tool, result=noisy)
+    assert res2["success"] is True
+    assert "abcdefgh1234" not in res2["projected"]
