@@ -111,6 +111,43 @@
       "path": "plugins/image-ocr"
     },
     {
+      "id": "mcp-server-config-lint",
+      "version": "1.0.0",
+      "display_name": {
+        "en": "MCP Server Config Lint",
+        "zh": "MCP 服务配置预检"
+      },
+      "display_description": {
+        "en": "Offline MCP config preflight for null servers, duplicate names, invalid transports, missing command/URL and plaintext credentials.",
+        "zh": "离线预检 MCP 服务配置，找出 servers 为 null、重复服务名、非法传输类型、缺失命令/URL 与明文凭据。"
+      },
+      "category": "Engineering",
+      "tags": [
+        {
+          "en": "MCP Config",
+          "zh": "MCP 配置"
+        },
+        {
+          "en": "Preflight",
+          "zh": "发布预检"
+        },
+        {
+          "en": "YAML Safety",
+          "zh": "YAML 安全"
+        }
+      ],
+      "capabilities": {
+        "skills": [
+          "mcp-config-doctor"
+        ],
+        "tools": [
+          "LintMcpServerConfigTool"
+        ],
+        "rails": []
+      },
+      "path": "plugins/mcp-server-config-lint"
+    },
+    {
       "id": "web-to-markdown",
       "version": "1.0.0",
       "display_name": {
