@@ -31,6 +31,7 @@ class ToolResultBudgetRail(DeepAgentRail):
         super().__init__()
         self._agent: Any | None = None
         self._builder: Any | None = None
+        self._injected: bool = False
 
     def init(self, agent: Any) -> None:
         self._agent = agent
@@ -42,6 +43,7 @@ class ToolResultBudgetRail(DeepAgentRail):
             builder.remove_section(_SECTION_NAME)
         self._builder = None
         self._agent = None
+        self._injected = False
 
     async def before_model_call(self, ctx: Any) -> None:
         builder = self._builder
@@ -54,6 +56,10 @@ class ToolResultBudgetRail(DeepAgentRail):
             from openjiuwen.harness.prompts import PromptSection
         except ImportError:
             return
+        # 同一 rail 实例重复调用 before_model_call 时不重复注入，避免真实
+        # system_prompt_builder 按列表累积 section 造成提示语叠加。
+        if self._injected:
+            return
         if hasattr(builder, "remove_section"):
             builder.remove_section(_SECTION_NAME)
         content = dict(_SECTION_CONTENT)
@@ -61,3 +67,4 @@ class ToolResultBudgetRail(DeepAgentRail):
         # 同时提供两键，保证 zh 约定与 SDK 默认 cn 渲染都能命中中文文案。
         content["cn"] = content["zh"]
         builder.add_section(PromptSection(name=_SECTION_NAME, content=content))
+        self._injected = True

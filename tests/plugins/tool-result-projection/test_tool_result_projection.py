@@ -266,13 +266,17 @@ def test_rail_injects_and_removes_section(rail_module):
     rail = rail_module.ToolResultBudgetRail()
     assert isinstance(rail, DeepAgentRail)
     sections = {}
+    add_calls: list[str] = []
+    remove_calls: list[str] = []
 
     class Builder:
         def add_section(self, section):
             assert isinstance(section, PromptSection)
+            add_calls.append(section.name)
             sections[section.name] = section
 
         def remove_section(self, name):
+            remove_calls.append(name)
             sections.pop(name, None)
 
     agent = SimpleNamespace(system_prompt_builder=Builder())
@@ -281,6 +285,8 @@ def test_rail_injects_and_removes_section(rail_module):
     asyncio.run(rail.before_model_call(ctx))
     assert "tool_result_budget_guide" in sections
     asyncio.run(rail.before_model_call(ctx))
+    assert add_calls.count("tool_result_budget_guide") == 1
+    assert "tool_result_budget_guide" in remove_calls
     assert len(sections) == 1
     rail.uninit(agent)
     assert "tool_result_budget_guide" not in sections
