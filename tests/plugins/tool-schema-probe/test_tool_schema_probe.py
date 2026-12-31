@@ -176,6 +176,71 @@ def test_union_sample_mismatch_and_optional_union_annotation(tool):
     assert "python_source.union_annotation" in {w["check"] for w in res2["warnings"]}
 
 
+def test_union_annotation_contract_matches_skill_md(tool):
+    """SKILL.md recommends Optional[T] and Union[int, str] as safe fixes; only warn on >2 branches."""
+    safe = (
+        "from typing import Optional, Union\n"
+        "@tool\ndef f(a: Optional[int] = None, b: Union[int, str] = 1, c: int | str = 1):\n"
+        "    return a, b, c\n"
+    )
+    res = _invoke(tool, schema=_good_schema(), python_source=safe)
+    assert res["success"] is True
+    assert "python_source.union_annotation" not in {w["check"] for w in res["warnings"]}
+
+    risky = (
+        "from typing import Optional, Union\n"
+        "@tool\ndef f(a: int | str | None = None, b: Union[int, str, float] = 1, "
+        "c: Optional[Union[int, str]] = None):\n"
+        "    return a, b, c\n"
+    )
+    res2 = _invoke(tool, schema=_good_schema(), python_source=risky)
+    warns = [w for w in res2["warnings"] if w["check"] == "python_source.union_annotation"]
+    assert len(warns) == 3
+    assert {w["line"] for w in warns} == {3}
+
+
+def test_union_enum_and_pattern_properties_and_array_branch_shape(tool):
+    """Union enum validation, patternProperties shape/ignore, and no duplicate array-branch shape errors."""
+    schema = {
+        "type": "object",
+        "properties": {
+            "choice": {"type": ["integer", "string"], "enum": [1, "ok"]},
+            "items_map": {
+                "type": "object",
+                "patternProperties": {"^x-": {"type": "integer", "enum": [1, 2]}},
+            },
+        },
+    }
+    res = _invoke(tool, schema=schema, samples=[{"choice": 1, "items_map": {"x-a": 1}}])
+    assert res["success"] is True, res
+
+    bad_enum = dict(schema)
+    bad_enum["properties"] = dict(schema["properties"])
+    bad_enum["properties"]["choice"] = {"type": ["integer", "string"], "enum": [1, True]}
+    res_bad = _invoke(tool, schema=bad_enum, samples=[{"choice": 1}])
+    assert "schema.enum" in _checks(res_bad)
+
+    bad_pp = {"type": "object", "patternProperties": {"^x-": {"type": "unknown"}}}
+    res_pp = _invoke(tool, schema=bad_pp, samples=[{"x-a": "anything"}])
+    assert "schema.type" in _checks(res_pp)
+    assert "payload.additionalProperties_forbidden" not in _checks(res_pp)
+    assert "payload.additionalProperties_drop" not in _checks(res_pp)
+
+    array_branch = {
+        "type": "object",
+        "properties": {
+            "rows": {
+                "type": "array",
+                "items": {"type": "object"},
+                "anyOf": [{"type": "object", "properties": {"work_dir": {"type": "string"}}}],
+            }
+        },
+    }
+    res_arr = _invoke(tool, schema=array_branch, samples=[{"rows": [{}]}])
+    assert res_arr["success"] is True, res_arr
+    assert "schema.forbidden" not in _checks(res_arr)
+
+
 def test_stream_yields_one_result(tool):
     async def _run():
         return [x async for x in tool.stream({"schema": _good_schema()})]

@@ -12,18 +12,55 @@ import ast
 import json
 import re
 from typing import Any
-
 from openjiuwen.core.foundation.tool import Tool, ToolCard
 
 VALID_TYPES = {"object", "array", "string", "integer", "number", "boolean", "null"}
 FORBIDDEN_OUTPUT_PARAMS = {"artifact_root", "output_root", "workspace_root", "base_output_dir", "absolute_path"}
 MAX_SCHEMA_DEPTH = 20
-UNION_HINT_RE = re.compile(
-    r"\b(?:int|str|float|bool|None|list|dict)\s*\|\s*(?:int|str|float|bool|None|list|dict)"
-    r"|Optional\[(?:int|str|float|bool|list|dict)\s*\|"
-    r"|Optional\[Union\[|Union\[(?:int|str|float|bool|list|dict)\s*,"
-)
 MAX_ARRAY_SAMPLES = 50
+
+
+def _annotation_union_branches(ann: ast.AST) -> tuple[set[str], bool, bool]:
+    """Return (non-None branch names, has_none, is_union) for a type annotation.
+
+    SKILL.md recommends ``Optional[T]`` and ``Union[int, str]`` as safe fixes
+    (at most two branches total). Warn only on unions with more than two
+    branches, e.g. ``int | str | None`` or ``Optional[Union[int, str]]``, so
+    docs, detector and tests agree (agent-core#4507).
+    """
+    if isinstance(ann, ast.BinOp) and isinstance(ann.op, ast.BitOr):
+        left_types, left_none, _ = _annotation_union_branches(ann.left)
+        right_types, right_none, _ = _annotation_union_branches(ann.right)
+        return left_types | right_types, left_none or right_none, True
+    if isinstance(ann, ast.Subscript):
+        base = ann.value
+        name = base.id if isinstance(base, ast.Name) else (base.attr if isinstance(base, ast.Attribute) else "")
+        if name in ("Optional", "Union"):
+            inner = ann.slice
+            if isinstance(inner, ast.Tuple):
+                types: set[str] = set()
+                has_none = False
+                for elt in inner.elts:
+                    sub_types, sub_none, _ = _annotation_union_branches(elt)
+                    types |= sub_types
+                    has_none = has_none or sub_none
+                return types, has_none or name == "Optional", True
+            sub_types, sub_none, _ = _annotation_union_branches(inner)
+            return sub_types, sub_none or name == "Optional", True
+    text = ast.unparse(ann)
+    return {text}, text == "None", False
+
+
+def _union_annotation_risk(ann: ast.AST) -> bool:
+    """Return True when a Python annotation matches the @tool union misdetection.
+
+    SKILL.md recommends ``Optional[T]`` and ``Union[int, str]`` as safe fixes
+    (both have at most two branches total). Warn only when the union has more
+    than two branches, e.g. ``int | str | None`` or ``Optional[Union[int, str]]``,
+    so docs, detector and tests agree (agent-core#4507).
+    """
+    types, has_none, is_union = _annotation_union_branches(ann)
+    return is_union and len(types) + int(has_none) > 2
 
 
 def _same_json_value(a: Any, b: Any) -> bool:
@@ -95,6 +132,15 @@ def _check_schema_shape(
                     "path": path,
                     "message": f"enum 元素 {bad!r} 与声明类型 {typ!r} 不一致",
                 })
+        elif isinstance(typ, list) and typ:
+            bad = [v for v in enum_vals if not any(_type_matches(v, t) for t in typ)]
+            if bad:
+                findings.append({
+                    "severity": "error",
+                    "check": "schema.enum",
+                    "path": path,
+                    "message": f"enum 元素 {bad!r} 与声明 union 类型 {typ!r} 不一致",
+                })
     props = schema.get("properties")
     if props is not None:
         if not isinstance(props, dict):
@@ -120,7 +166,7 @@ def _check_schema_shape(
             else:
                 for idx, sub in enumerate(branches):
                     _check_schema_shape(sub, path=f"{path}.{branch_key}[{idx}]", depth=depth + 1, findings=findings)
-    for nested_key in ("items", "prefixItems", "additionalProperties", "patternProperties"):
+    for nested_key in ("items", "prefixItems", "additionalProperties"):
         sub = schema.get(nested_key)
         if isinstance(sub, dict):
             _check_schema_shape(sub, path=f"{path}.{nested_key}", depth=depth + 1, findings=findings)
@@ -129,6 +175,18 @@ def _check_schema_shape(
                 _check_schema_shape(item, path=f"{path}.{nested_key}[{idx}]", depth=depth + 1, findings=findings)
         elif sub is False and nested_key == "additionalProperties":
             continue
+    if "patternProperties" in schema and isinstance(schema["patternProperties"], dict):
+        pattern_map = schema["patternProperties"]
+        if not all(isinstance(k, str) for k in pattern_map):
+            findings.append({"severity": "error", "check": "schema.patternProperties", "path": path, "message": "patternProperties 键必须是正则字符串"})
+        for pattern, sub in pattern_map.items():
+            if isinstance(pattern, str):
+                try:
+                    re.compile(pattern)
+                except re.error as exc:
+                    findings.append({"severity": "error", "check": "schema.patternProperties", "path": path, "message": f"patternProperties 正则 {pattern!r} 非法: {exc}"})
+            if isinstance(sub, dict):
+                _check_schema_shape(sub, path=f"{path}.patternProperties[{pattern!r}]", depth=depth + 1, findings=findings)
     if "additionalProperties" in schema and isinstance(schema["additionalProperties"], dict):
         ap = schema["additionalProperties"]
         if isinstance(ap.get("type"), str):
@@ -179,6 +237,15 @@ def _validate_value(
                     "path": path,
                     "message": f"enum 元素 {bad!r} 与声明类型 {expected!r} 不一致",
                 })
+        elif isinstance(expected, list) and expected:
+            bad = [v for v in enum_vals if not any(_type_matches(v, t) for t in expected)]
+            if bad:
+                findings.append({
+                    "severity": "error",
+                    "check": "schema.enum",
+                    "path": path,
+                    "message": f"enum 元素 {bad!r} 与声明 union 类型 {expected!r} 不一致",
+                })
         if not any(_same_json_value(value, v) for v in enum_vals):
             findings.append({
                 "severity": "error",
@@ -198,9 +265,14 @@ def _validate_value(
                     "message": f"样例缺少必填参数 {key!r}",
                 })
         ap = schema.get("additionalProperties")
+        pp = schema.get("patternProperties")
+        pp_patterns = [re.compile(p) for p in pp if isinstance(pp, dict) and isinstance(p, str)] if isinstance(pp, dict) else []
         for key, sub in value.items():
             if key in props:
                 _validate_value(props[key], sub, path=f"{path}.{key}", findings=findings, stats=stats)
+            elif any(pat.search(key) for pat in pp_patterns):
+                # Regex-matched keys are covered by _check_schema_shape; no sample schema to check against.
+                continue
             elif ap is False:
                 findings.append({
                     "severity": "error",
@@ -232,12 +304,6 @@ def _validate_value(
         if isinstance(sub_schema, dict):
             for idx, item in enumerate(value[:MAX_ARRAY_SAMPLES]):
                 _validate_value(sub_schema, item, path=f"{path}[{idx}]", findings=findings, stats=stats)
-        for branch_key in ("anyOf", "oneOf", "allOf"):
-            branches = schema.get(branch_key)
-            if isinstance(branches, list):
-                for idx, branch in enumerate(branches):
-                    if isinstance(branch, dict) and "properties" in branch:
-                        _check_schema_shape(branch, path=f"{path}.{branch_key}[{idx}]", depth=0, findings=findings)
 
 
 class ProbeToolSchemaTool(Tool):
@@ -316,13 +382,15 @@ class ProbeToolSchemaTool(Tool):
                     ann = getattr(node, "annotation", None)
                     if ann is not None:
                         text = ast.unparse(ann)
-                        if UNION_HINT_RE.search(text):
+                        types, has_none, is_union = _annotation_union_branches(ann)
+                        risky = is_union and len(types) + int(has_none) > 2
+                        if risky:
                             findings.append({
                                 "severity": "warning",
                                 "check": "python_source.union_annotation",
                                 "path": "$",
                                 "line": getattr(node, "lineno", 0),
-                                "message": f"工具参数注解 {text!r} 是 union / Optional 形态，可能被 @tool 误判为 object（agent-core#4507）",
+                                "message": f"工具参数注解 {text!r} 含多分支 union / Optional，可能被 @tool 误判为 object（agent-core#4507）",
                             })
         errors = [f for f in findings if f["severity"] == "error"]
         warnings = [f for f in findings if f["severity"] == "warning"]
