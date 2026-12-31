@@ -519,3 +519,34 @@ def test_yaml_document_markers_block_scalars_and_uppercase_null(tool):
     parsed = _load()._parse_simple_yaml(doc, findings)
     assert parsed["mcp"]["servers"][0]["env"]["NULL_VAL"] is None
     assert "line one: value" in parsed["mcp"]["servers"][0]["description"]
+
+
+def test_escaped_secret_url_credential_quoted_yaml_keys_and_null_env(tool):
+    """Escaped JSON secrets, URL credentials, quoted YAML keys and null env must be checked."""
+    escaped = {"mcp": {"servers": [{"name": "s1", "command": "python",
+                                    "env": {"API_PASSWORD": 'p@ss\\"word123'}}]}}
+    res = _invoke(tool, config=escaped)
+    assert res["success"] is False
+    assert "mcp.plaintext_secret" in _checks(res)
+
+    url_cfg = {"mcp": {"servers": [{"name": "s1", "transport": "streamable-http",
+                                    "url": "https://user:secretpass123@host/mcp"}]}}
+    res2 = _invoke(tool, config=url_cfg)
+    assert res2["success"] is False
+    assert "mcp.plaintext_secret" in _checks(res2)
+
+    quoted = (
+        "mcp:\n"
+        '  "servers":\n'
+        '    - "name": s1\n'
+        '      "command": python\n'
+        '      "env":\n'
+        '        "PATH": /usr/bin\n'
+    )
+    res3 = _invoke(tool, config=quoted)
+    assert res3["success"] is True, res3
+    assert res3["server_count"] == 1
+
+    null_env = {"mcp": {"servers": [{"name": "s1", "command": "python", "env": None}]}}
+    res4 = _invoke(tool, config=null_env)
+    assert "mcp.invalid_env" in _checks(res4)

@@ -26,15 +26,18 @@ VALID_TRANSPORTS = {"stdio", "streamable-http", "sse", "http", "websocket"}
 # 导致上限 10 万字符的大配置阻塞事件循环。
 # 取值允许 @ ! $ % # & * ? ~ , ; : ( ) [ ] 等口令常见符号，避免含特殊字符的明文口令漏报；
 # 长度设上界（8..128）并要求完整的凭据键名，避免 author / auth_mode / token_ttl 等合法配置误报。
-SECRET_VALUE_CHARS = r"A-Za-z0-9_\-./+=@!$%#&*?~,;:()\[\]"
-SECRET_KV_RE = re.compile(r'"(?P<key>[A-Za-z0-9_.\-]{1,128})"\s*:\s*"(?P<val>[^"\\]{0,256})"')
+SECRET_VALUE_CHARS = r"A-Za-z0-9_\-./+=@!$%#&*?~,;:()\[\]\\\""
+SECRET_INLINE_VALUE_CHARS = r"A-Za-z0-9_\-./+=@!$%#&*?~,;:()\[\]"
+# JSON 字符串可能带 \" 与 \\ 转义；先做有界反转义再按统一键值检测。
+SECRET_KV_RE = re.compile(r'"(?P<key>[A-Za-z0-9_.\-]{1,128})"\s*:\s*"(?P<val>(?:\\.|[^"\\]){0,256})"')
 SECRET_VALUE_RE = re.compile(r"(?!\$\{)[" + SECRET_VALUE_CHARS + r"]{8,128}\Z")
 BEARER_RE = re.compile(r"\bBearer\s+[A-Za-z0-9._~+/=-]{8,128}", re.IGNORECASE)
 INLINE_SECRET_RE = re.compile(
     r"(?i)(?:^|[?&\s\"'`,{])"
     r"(?P<key>[A-Za-z0-9_-]{0,32}(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|authorization|auth[_-]?token|token|private[_-]?key))"
-    r"['\"]?\s*[:=]\s*['\"]?(?!\$\{)[" + SECRET_VALUE_CHARS + r"]{8,128}"
+    r"['\"]?\s*[:=]\s*['\"]?(?!\$\{)[" + SECRET_INLINE_VALUE_CHARS + r"]{8,128}"
 )
+URL_CREDENTIAL_RE = re.compile(r"\b[a-z][a-z0-9+.-]*://[^\s/'\"@]{1,128}:[^\s/'\"@]{1,128}@")
 PRIVATE_KEY_RE = re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----")
 AWS_KEY_RE = re.compile(r"\bAKIA[0-9A-Z]{16}\b")
 GITHUB_TOKEN_RE = re.compile(r"\bgh[pousr]_[A-Za-z0-9]{30,64}\b")
@@ -81,13 +84,51 @@ def _contains_plaintext_secret(serialized: str) -> bool:
     for match in SECRET_KV_RE.finditer(serialized):
         if _is_secret_key(match.group("key")) and _looks_like_secret_value(match.group("val")):
             return True
+        # 含 \" / \\ 转义的 JSON 值同样按解码后的文本检测，避免转义凭据漏报。
+        raw_val = match.group("val")
+        if "\\" in raw_val:
+            try:
+                decoded = json.loads('"' + raw_val + '"')
+            except (ValueError, TypeError):
+                decoded = None
+            if isinstance(decoded, str) and _looks_like_secret_value(decoded):
+                return True
     return bool(
         BEARER_RE.search(serialized)
         or PRIVATE_KEY_RE.search(serialized)
         or AWS_KEY_RE.search(serialized)
         or GITHUB_TOKEN_RE.search(serialized)
+        or URL_CREDENTIAL_RE.search(serialized)
         or INLINE_SECRET_RE.search(serialized)
     )
+
+
+def _yaml_key(raw: str) -> str:
+    """Unquote a YAML mapping key while preserving plain keys."""
+    key = raw.strip()
+    if len(key) >= 2 and key[0] == key[-1] and key[0] in ("'", '"'):
+        return key[1:-1].replace("''", "'") if key[0] == "'" else key[1:-1]
+    return key
+
+
+def _split_yaml_key(content: str) -> tuple[str, str] | None:
+    """Split a ``key: value`` line, supporting quoted keys containing colons."""
+    if content[:1] in ("'", '"'):
+        quote = content[0]
+        idx = 1
+        while idx < len(content):
+            if content[idx] == quote:
+                if idx + 1 < len(content) and content[idx + 1] == quote:
+                    idx += 2
+                    continue
+                rest = content[idx + 1:]
+                if rest.startswith(":"):
+                    return _yaml_key(content[:idx + 1]), rest[1:]
+                return None
+            idx += 1
+        return None
+    key, sep, tail = content.partition(":")
+    return (key.strip(), tail) if sep else None
 
 
 def _strip_inline_comment(text: str) -> str:
@@ -196,16 +237,16 @@ def _parse_simple_yaml(text: str, findings: list[dict[str, Any]]) -> Any:
                 findings.append({"severity": "error", "check": "yaml.syntax", "line": lineno, "message": "列表项出现在非列表节点下"})
                 continue
             item_body = content[2:].strip()
-            _p, _sep, _tail = item_body.partition(":")
+            split = _split_yaml_key(item_body)
             is_map = (
-                bool(_sep)
-                and not item_body.startswith(("{", "[", '"', "'"))
-                and (_tail == "" or _tail[:1].isspace())
+                split is not None
+                and not item_body.startswith(("{", "["))
+                and (split[1] == "" or split[1][:1].isspace())
             )
-            if is_map:
-                key = _p.strip()
+            if is_map and split is not None:
+                key = split[0]
                 key_col = indent + 2
-                tail = _tail.strip()
+                tail = split[1].strip()
                 item: Any = {key: _scalar(tail)}
                 key_depths.setdefault(id(item), {})[key] = key_col
                 parent.append(item)
@@ -232,7 +273,7 @@ def _parse_simple_yaml(text: str, findings: list[dict[str, Any]]) -> Any:
             continue
         depths = key_depths.setdefault(id(parent), {})
         if content.endswith(":"):
-            key = content[:-1].strip()
+            key = _yaml_key(content[:-1])
             if depths.get(key) == indent:
                 findings.append({"severity": "error", "check": "yaml.duplicate_key", "line": lineno, "message": f"重复 YAML 键 {key!r}"})
             depths[key] = indent
@@ -250,9 +291,8 @@ def _parse_simple_yaml(text: str, findings: list[dict[str, Any]]) -> Any:
                 # column: map keys must be strictly deeper, while "- " items
                 # may sit at the same column as their key (PyYAML-valid).
                 stack.append((indent, child, kind))
-        elif ":" in content:
-            key, raw_val = content.split(":", 1)
-            key = key.strip()
+        elif (split := _split_yaml_key(content)) is not None:
+            key, raw_val = split
             if depths.get(key) == indent:
                 findings.append({"severity": "error", "check": "yaml.duplicate_key", "line": lineno, "message": f"重复 YAML 键 {key!r}"})
             depths[key] = indent
