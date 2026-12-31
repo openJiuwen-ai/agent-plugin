@@ -82,6 +82,12 @@ CREDENTIAL_KV_KEY_RE = re.compile(
 )
 # Basic base64 凭据解码后应为含 ':' 的可打印 user:password；纯字母普通英文（如 Basic authentication）不误伤。
 BASIC_BASE64_RE = re.compile(r"^[A-Za-z0-9+/]{8,}={0,2}$")
+# 键名内嵌凭据（如 {"user:secretpass123": "ok"}）：冒号/等号后的凭据片段。
+_KEY_CRED_RE = re.compile(r"(?i)(?:^|[?&\s\"'`,{;(\[|])[\w.-]{1,32}[:=](?P<cred>[A-Za-z0-9._~+/=@!$%#&*?-]{6,})")
+
+
+def _looks_like_key_credential(cred: str) -> bool:
+    return any(ch.isdigit() or ch in "_~+/=@!$%#&*?" for ch in cred) or PURE_ALPHA_CREDENTIAL_RE.match(cred) is not None
 
 
 def _is_basic_credential(cred: str) -> bool:
@@ -112,7 +118,10 @@ def _is_sensitive_key(key: str, extra: set[str]) -> bool:
     lowered = _normalize_key(key)
     if lowered in extra:
         return True
-    if any(safe in lowered for safe in SAFE_TOKEN_KEY_PARTS):
+    if any(safe in lowered for safe in SAFE_TOKEN_KEY_PARTS) and not any(
+        core in lowered for core in ("secret", "password", "passwd", "authorization", "api_key", "apikey",
+                                     "access_token", "refresh_token", "private_key", "cookie")
+    ):
         return False
     return (
         lowered in DEFAULT_SENSITIVE_KEYS
@@ -268,14 +277,34 @@ def _project(
         out: dict[str, Any] = {}
         for key, item in capped:
             key_str = str(key)
+            # 键名本身可能含凭据（如 {"user:secretpass123": "ok"}），按文本规则脱敏键名。
+            safe_key = _redact_string(
+                key_str,
+                stats,
+                depth,
+                max_array_items=max_array_items,
+                max_object_keys=max_object_keys,
+                max_depth=max_depth,
+                max_chars=max_chars,
+                sensitive_keys=sensitive_keys,
+            )
+            for m in list(_KEY_CRED_RE.finditer(safe_key)):
+                cred = m.group("cred")
+                if _looks_like_key_credential(cred):
+                    stats["redacted_values"] += 1
+                    safe_key = safe_key[:m.start("cred")] + REDACTED + safe_key[m.end("cred"):]
+                    break
+            if len(safe_key) > max_chars:
+                stats["chars_truncated"] += len(safe_key) - max_chars
+                safe_key = safe_key[:max_chars] + "...[TRUNCATED]"
             if _is_sensitive_key(key_str, sensitive_keys):
                 if item not in (None, ""):
                     stats["redacted_keys"] += 1
-                    out[key_str] = REDACTED
+                    out[safe_key] = REDACTED
                 else:
-                    out[key_str] = item
+                    out[safe_key] = item
             else:
-                out[key_str] = _project(
+                out[safe_key] = _project(
                     item,
                     depth=depth + 1,
                     max_array_items=max_array_items,

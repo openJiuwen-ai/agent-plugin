@@ -730,6 +730,13 @@ def test_embedded_json_and_repeated_kv_do_not_blow_up(tool):
     assert english_guard["success"] is True
     assert "configuration" not in english_guard["projected"]
 
+    # 结构化路径键名本身含凭据时也要脱敏；SAFE_TOKEN_KEY_PARTS 不豁免凭据键。
+    cred_key = _invoke(tool, result=json.dumps({"user:secretpass123": "ok", "tokenizer_api_key": "abcDEF123456"}))
+    assert cred_key["success"] is True
+    d = json.loads(cred_key["projected"])
+    assert "secretpass123" not in cred_key["projected"]
+    assert d["tokenizer_api_key"] == "[REDACTED]"
+
     # 关键字居中的敏感键（my_secret_value / x_api_key_token）也要掩码。
     inner_keys = _invoke(tool, result=json.dumps({"my_secret_value": "abcdefgh123456", "x_api_key_token": "abcdefgh123456"}))
     assert inner_keys["success"] is True
