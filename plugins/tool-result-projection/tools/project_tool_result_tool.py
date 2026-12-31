@@ -61,12 +61,15 @@ CREDENTIAL_KV_VALUE_RE = (
     r"(?:[ \t]+(?![\w-]{1,64}\s*=[\"']?|[\w-]{1,64}\s*:\s*[\"']|\{)"
     r"[A-Za-z0-9._~+/=@!$%#&*?:;,\\-]+)*"
 )
+# 仅当 scheme 后跟 >=8 位凭据体（由 CREDENTIAL_VALUE_RE 保留 scheme 处理）时才跳过
+# KV 兜底；跟随短令牌（如 "api_key: Bearer abc"）仍走 KV 整体掩码，避免漏脱敏。
+_SCHEME_REDACTED_RE = r"(?:Bearer|Basic|Token|ApiKey)\s+(?:[A-Za-z0-9._~+/=@!$%#&*?-]{8,}|\[REDACTED\])"
 CREDENTIAL_KV_RE = re.compile(
     r"(?i)(^|[?&\s\"'`,{-])"
     r"(?P<key>(?:\\?[\"'])?(?:(?:[a-z0-9_-]*?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|cookie|session|authorization|auth[_-]?token)[a-z0-9_-]*)|authorization|proxy[_-]?authorization|x[_-]?auth[_-]?token|token|private[_-]?key|id[_-]?token|set[_-]?cookie)(?:\\?[\"'])?)"
     r"(?P<sep>\\?[\"']?\s*[:=]\s*)"
     r"(?:(?P<q>\\?[\"'])(?!(?:Bearer|Basic|Token|ApiKey)\s|\$\{)(?>(?:\\.|(?!(?P=q))[^\r\n])){1,256}(?P<close>(?P=q))"
-    r"|\\?[\"']?(?!(?:Bearer|Basic|Token|ApiKey)\s|\$\{)" + CREDENTIAL_KV_VALUE_RE + r")"
+    r"|\\?[\"']?(?!" + _SCHEME_REDACTED_RE + r"|\$\{)" + CREDENTIAL_KV_VALUE_RE + r")"
 )
 # 只对真正的凭据键（非 Bearer/Basic 等 scheme 前缀）执行 KV 掩码；
 # "Authorization: Bearer <cred>" 交给 CREDENTIAL_VALUE_RE 保留 scheme 处理。

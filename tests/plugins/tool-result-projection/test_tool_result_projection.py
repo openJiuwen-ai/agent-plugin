@@ -684,7 +684,11 @@ def test_embedded_json_and_repeated_kv_do_not_blow_up(tool):
         assert "my-secret-token-value" not in res4["projected"]
         assert "abc.def-ghi-jkl" not in res4["projected"]
 
-    # 反斜杠转义引号的内嵌 JSON 片段同样脱敏。
+    # 凭据键后跟短 scheme 令牌（<8 位）也整体掩码。
+    short_scheme = _invoke(tool, result="api_key: Bearer abc")
+    assert short_scheme["success"] is True
+    assert "abc" not in short_scheme["projected"]
+
     escaped_fragment = r'log: {\"password\": \"p@ss word:2026\"}'
     res5 = _invoke(tool, result=escaped_fragment)
     assert res5["success"] is True

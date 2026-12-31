@@ -49,9 +49,9 @@ class ToolResultBudgetRail(DeepAgentRail):
         self._injected = False
 
     def uninit(self, agent: Any) -> None:
-        builder = self._builder
+        builder = self._builder_of(agent)
         if builder is None:
-            builder = self._builder_of(agent)
+            builder = self._builder
         if builder is not None and hasattr(builder, "remove_section"):
             builder.remove_section(_SECTION_NAME)
         self._builder = None
@@ -62,9 +62,9 @@ class ToolResultBudgetRail(DeepAgentRail):
         agent = getattr(ctx, "agent", None)
         builder = self._builder_of(agent)
         if builder is None:
-            builder = self._builder
-        if builder is None:
             builder = self._builder_of(self._agent)
+        if builder is None:
+            builder = self._builder
         if builder is None or not hasattr(builder, "add_section"):
             return
         try:
