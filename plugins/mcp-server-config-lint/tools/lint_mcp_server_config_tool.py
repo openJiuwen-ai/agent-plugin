@@ -27,6 +27,8 @@ SECRET_RE = re.compile(
     r"['\"]?\s*[:=]\s*['\"]?[A-Za-z0-9_\-./+=]{8,}"
     r"|-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----|\bAKIA[0-9A-Z]{16}\b"
     r"|\bgh[pousr]_[A-Za-z0-9]{30,}\b|\bBearer\s+[A-Za-z0-9._~+/=-]{8,}"
+    r"|\b[A-Za-z0-9_.-]*(?:token|apikey|api_key|auth|credential|private_key)[A-Za-z0-9_.-]*"
+    r"['\"]?\s*[:=]\s*['\"]?[A-Za-z0-9_\-./+=]{8,}"
 )
 ENV_REF_RE = re.compile(r"^\$\{[A-Za-z_][A-Za-z0-9_]*\}$")
 
@@ -57,39 +59,66 @@ def _strip_inline_comment(text: str) -> str:
 
 
 def _parse_simple_yaml(text: str, findings: list[dict[str, Any]]) -> Any:
-    """Parse a restricted YAML subset (mappings/lists/scalars) without PyYAML."""
+    """Parse a restricted YAML subset (mappings/lists/scalars) without PyYAML.
+
+    Stack frames are ``(indent, node, kind)``: for mappings ``indent`` is the
+    column of keys; for lists ``indent`` is the column of ``- `` markers.
+    """
     lines = [(i + 1, raw.rstrip("\r")) for i, raw in enumerate(text.splitlines())]
+    entries = []
+    for lineno, raw in lines:
+        if not raw.strip() or raw.lstrip().startswith("#"):
+            continue
+        content = _strip_inline_comment(raw.strip())
+        if content:
+            entries.append((lineno, len(raw) - len(raw.lstrip(" ")), content))
+
     root: dict[str, Any] = {}
-    stack: list[tuple[int, Any]] = [(-1, root)]
+    stack: list[tuple[int, Any, str]] = [(-1, root, "map")]
     seen_by_node: dict[int, set[str]] = {id(root): set()}
-    for lineno, line in lines:
-        if not line.strip() or line.lstrip().startswith("#"):
-            continue
-        indent = len(line) - len(line.lstrip(" "))
-        content = _strip_inline_comment(line.strip())
-        if not content:
-            continue
+    key_depths: dict[int, dict[str, int]] = {id(root): {}}
+
+    def _attach(indent: int, is_seq_item: bool) -> None:
         while len(stack) > 1:
-            top_indent, top_node = stack[-1]
-            if indent > top_indent:
-                break
-            # YAML allows sequence items at the same indentation as their key.
-            if content.startswith("- ") and isinstance(top_node, list) and indent == top_indent:
-                break
+            top_indent, top_node, kind = stack[-1]
+            if kind == "list":
+                # Sequence items at the list's column (or deeper) stay in it.
+                if is_seq_item and indent >= top_indent:
+                    return
+            elif kind == "map_item":
+                # Keys of a "- key: ..." item sit at the item's own column;
+                # a shallower line ends that item (and its parent list).
+                if indent > top_indent:
+                    return
+            else:
+                # Mapping keys belong to the frame if deeper than its key column;
+                # a same-indent "- " is allowed (PyYAML-valid unindented list).
+                if indent > top_indent or (is_seq_item and indent == top_indent):
+                    return
             stack.pop()
+
+    for pos, (lineno, indent, content) in enumerate(entries):
+        is_seq_item = content.startswith("- ")
+        _attach(indent, is_seq_item)
         parent = stack[-1][1]
-        if content.startswith("- "):
+        if is_seq_item:
             if not isinstance(parent, list):
                 findings.append({"severity": "error", "check": "yaml.syntax", "line": lineno, "message": "列表项出现在非列表节点下"})
                 continue
             item_body = content[2:].strip()
-            if ":" in item_body and not item_body.startswith(("{", "[")):
-                key, raw_val = item_body.split(":", 1)
-                key = key.strip()
-                item: Any = {key: _scalar(raw_val.strip())}
+            _p, _sep, _tail = item_body.partition(":")
+            is_map = (
+                bool(_sep)
+                and not item_body.startswith(("{", "[", '"', "'"))
+                and (_tail == "" or _tail[:1].isspace())
+            )
+            if is_map:
+                key = _p.strip()
+                item: Any = {key: _scalar(_tail.strip())}
                 seen_by_node[id(item)] = {key}
+                key_depths[id(item)] = {key: indent}
                 parent.append(item)
-                stack.append((indent, item))
+                stack.append((indent, item, "map_item"))
             else:
                 parent.append(_scalar(item_body))
             continue
@@ -97,32 +126,32 @@ def _parse_simple_yaml(text: str, findings: list[dict[str, Any]]) -> Any:
             findings.append({"severity": "error", "check": "yaml.syntax", "line": lineno, "message": "映射键出现在非映射节点下"})
             continue
         seen = seen_by_node.setdefault(id(parent), set())
+        depths = key_depths.setdefault(id(parent), {})
         if content.endswith(":"):
             key = content[:-1].strip()
-            if key in seen:
+            if depths.get(key) == indent:
                 findings.append({"severity": "error", "check": "yaml.duplicate_key", "line": lineno, "message": f"重复 YAML 键 {key!r}"})
             seen.add(key)
+            depths[key] = indent
             child: Any = None
-            next_idx = next(
-                (j for j in range(lineno, len(lines))
-                 if _strip_inline_comment(lines[j][1].strip()) and not lines[j][1].lstrip().startswith("#")),
-                None,
-            )
-            if next_idx is not None:
-                nxt = lines[next_idx][1]
-                nxt_indent = len(nxt) - len(nxt.lstrip(" "))
-                nxt_content = _strip_inline_comment(nxt.strip())
-                if nxt_indent > indent or (nxt_indent == indent and nxt_content.startswith("- ")):
-                    child = [] if nxt_content.startswith("- ") else {}
+            kind = "map"
+            child_indent = indent
+            if pos + 1 < len(entries):
+                nxt_indent, nxt_content = entries[pos + 1][1], entries[pos + 1][2]
+                if nxt_content.startswith("- ") and nxt_indent >= indent:
+                    child, kind, child_indent = [], "list", nxt_indent
+                elif nxt_indent > indent:
+                    child, kind, child_indent = {}, "map", nxt_indent
             parent[key] = child
             if child is not None:
-                stack.append((indent, child))
+                stack.append((child_indent, child, kind))
         elif ":" in content:
             key, raw_val = content.split(":", 1)
             key = key.strip()
-            if key in seen:
+            if depths.get(key) == indent:
                 findings.append({"severity": "error", "check": "yaml.duplicate_key", "line": lineno, "message": f"重复 YAML 键 {key!r}"})
             seen.add(key)
+            depths[key] = indent
             parent[key] = _scalar(raw_val.strip())
         else:
             findings.append({

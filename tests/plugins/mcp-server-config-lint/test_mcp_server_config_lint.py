@@ -197,3 +197,64 @@ def test_yaml_same_indent_sequence_and_nested_same_keys(tool):
     res2 = _invoke(tool, config=nested_same_keys)
     assert res2["success"] is True, res2
     assert res2["server_count"] == 2
+
+
+def test_yaml_colon_strings_in_sequences_are_scalars(tool):
+    """Colon-containing scalar sequence items must not be parsed as mappings."""
+    yaml_text = (
+        "mcp:\n"
+        "  servers:\n"
+        "    - name: s1\n"
+        "      transport: stdio\n"
+        "      command: python\n"
+        "      allowed_tools:\n"
+        "        - \"fs:read_file\"\n"
+        "        - 'http:get'\n"
+        "        - -Dfoo:bar\n"
+        "        - https://example.com/mcp\n"
+    )
+    res = _invoke(tool, config=yaml_text)
+    assert res["success"] is True, res
+    assert res["server_count"] == 1
+
+    inline = (
+        "mcp:\n"
+        "  servers:\n"
+        "    - name: s1\n"
+        "      transport: stdio\n"
+        "      command: python\n"
+        "      args:\n"
+        "        - -Dfoo:bar\n"
+        "        - [INTERNAL_URL]\n"
+        "        - \"fs:read_file\"\n"
+    )
+    res2 = _invoke(tool, config=inline)
+    assert res2["success"] is True, res2
+
+
+def test_prefixed_credential_without_leading_word_boundary(tool):
+    """SECRET_RE must still detect prefixed credential names like X-API-KEY."""
+    dummy = "abcDEF" + "1234567890"
+    cfg = {"mcp": {"servers": [{"name": "s1", "transport": "stdio", "command": "py",
+                                "env": {"X-API-KEY": dummy}}]}}
+    res = _invoke(tool, config=cfg)
+    assert res["success"] is False
+    assert "mcp.plaintext_secret" in _checks(res)
+
+
+def test_yaml_duplicate_keys_reported_only_at_same_indent(tool):
+    """Repeated keys in different nested mappings are legal; same-indent duplicates are not."""
+    dup = _invoke(tool, config="mcp:\n  servers: []\n  servers: []\n")
+    assert "yaml.duplicate_key" in _checks(dup)
+    ok = (
+        "mcp:\n"
+        "  servers:\n"
+        "    - name: s1\n"
+        "      transport: stdio\n"
+        "      command: python\n"
+        "    - name: s2\n"
+        "      transport: stdio\n"
+        "      command: python\n"
+    )
+    res = _invoke(tool, config=ok)
+    assert res["success"] is True, res
