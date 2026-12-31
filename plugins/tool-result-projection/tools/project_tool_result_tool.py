@@ -70,15 +70,15 @@ CREDENTIAL_KV_VALUE_RE = (
 _SCHEME_REDACTED_RE = r"(?:Bearer|Basic|Token|ApiKey)\s+\[REDACTED\]"
 CREDENTIAL_KV_RE = re.compile(
     r"(?i)(^|[?&\s\"'`,{;(\[|])"
-    r"(?P<key>(?:\\?[\"'])?(?:(?:[a-z0-9_-]*?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|cookie|session|authorization|auth[_-]?token)[a-z0-9_-]*)|authorization|proxy[_-]?authorization|x[_-]?auth[_-]?token|token|private[_-]?key|id[_-]?token|set[_-]?cookie|[a-z0-9_-]{0,32}[_-]key|[a-z0-9_-]{0,32}[_-]secret)(?:\\?[\"'])?)"
+    r"(?P<key>(?:\\?[\"'])?(?:(?:[a-z0-9_-]*?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|cookie|session|authorization|auth[_-]?token)[a-z0-9_-]*)|authorization|proxy[_-]?authorization|x[_-]?auth[_-]?token|token|private[_-]?key|id[_-]?token|set[_-]?cookie|[a-z0-9_-]{0,32}[_-]key|[a-z0-9_-]{0,32}[_-]secret|[a-z0-9_-]{0,32}[_-]token)(?:\\?[\"'])?)"
     r"(?P<sep>\\?[\"']?\s*[:=]\s*)"
-    r"(?:(?P<q>\\?[\"'])(?!(?:Bearer|Basic|Token|ApiKey)\s|\$\{)(?>(?:\\.|(?!(?P=q))[^\r\n])){1,256}(?P<close>(?P=q))"
+    r"(?:(?P<q>\\?[\"'])(?!(?:Bearer|Basic|Token|ApiKey)\s|\$\{)(?:\\[\s\S]|(?!(?P=q))[^\\\r\n]){1,256}(?P<close>(?P=q))"
     r"|\\?[\"']?(?!" + _SCHEME_REDACTED_RE + r"|\$\{)" + CREDENTIAL_KV_VALUE_RE + r")"
 )
 # 只对真正的凭据键（非 Bearer/Basic 等 scheme 前缀）执行 KV 掩码；
 # "Authorization: Bearer <cred>" 交给 CREDENTIAL_VALUE_RE 保留 scheme 处理。
 CREDENTIAL_KV_KEY_RE = re.compile(
-    r"(?i)(?:(?:[a-z0-9_-]*?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|cookie|session|authorization|auth[_-]?token)[a-z0-9_-]*)|authorization|proxy[_-]?authorization|x[_-]?auth[_-]?token|token|private[_-]?key|id[_-]?token|set[_-]?cookie|[a-z0-9_-]{0,32}[_-]key|[a-z0-9_-]{0,32}[_-]secret)\Z"
+    r"(?i)(?:(?:[a-z0-9_-]*?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|cookie|session|authorization|auth[_-]?token)[a-z0-9_-]*)|authorization|proxy[_-]?authorization|x[_-]?auth[_-]?token|token|private[_-]?key|id[_-]?token|set[_-]?cookie|[a-z0-9_-]{0,32}[_-]key|[a-z0-9_-]{0,32}[_-]secret|[a-z0-9_-]{0,32}[_-]token)\Z"
 )
 # Basic base64 凭据解码后应为含 ':' 的可打印 user:password；纯字母普通英文（如 Basic authentication）不误伤。
 BASIC_BASE64_RE = re.compile(r"^[A-Za-z0-9+/]{8,}={0,2}$")
@@ -235,7 +235,7 @@ def _redact_string(
                 r"(?i)(^|[?&\s\"'`,{;(\[|])"
                 r"(?P<key>(?:\\?[\"'])?(?:" + escaped + r")(?:\\?[\"'])?)"
                 r"(?P<sep>\\?[\"']?\s*[:=]\s*)"
-                r"(?:(?P<q>\\?[\"'])(?!(?:Bearer|Basic|Token|ApiKey)\s|\$\{)(?>(?:\\.|(?!(?P=q))[^\r\n])){1,256}(?P<close>(?P=q))"
+                r"(?:(?P<q>\\?[\"'])(?!(?:Bearer|Basic|Token|ApiKey)\s|\$\{)(?:\\[\s\S]|(?!(?P=q))[^\\\r\n]){1,256}(?P<close>(?P=q))"
                 r"|\\?[\"']?(?!" + _SCHEME_REDACTED_RE + r"|\$\{)" + CREDENTIAL_KV_VALUE_RE + r")"
             )
             out = custom_kv_re.sub(_custom_kv_sub, out)

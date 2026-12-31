@@ -741,10 +741,11 @@ def test_embedded_json_and_repeated_kv_do_not_blow_up(tool):
     assert "tok123456" not in query["projected"]
     assert "next=hello" in query["projected"]
 
-    # access_key= 等 *_key 形态凭据在纯文本路径也要脱敏。
-    suffix_key = _invoke(tool, result="access_key=abcDEF123456")
+    # access_key= 等 *_key 与 auth_token= 等 *_token 形态凭据在纯文本路径也要脱敏。
+    suffix_key = _invoke(tool, result="access_key=abcDEF123456 and auth_token=xyzUVW789012")
     assert suffix_key["success"] is True
     assert "abcDEF123456" not in suffix_key["projected"]
+    assert "xyzUVW789012" not in suffix_key["projected"]
 
     # 结构化路径 authorizationHeader / cookieValue / sessionData 等前缀形态键同样脱敏。
     prefixed_structured = _invoke(tool, result=json.dumps({
