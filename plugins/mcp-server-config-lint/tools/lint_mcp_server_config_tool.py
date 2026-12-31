@@ -25,22 +25,23 @@ VALID_TRANSPORTS = {"stdio", "streamable-http", "sse", "http", "websocket"}
 # 有界前缀/值长度：避免无界 [A-Za-z0-9_-]* 在每个起始位置回溯成 O(n^2)，
 # 导致上限 10 万字符的大配置阻塞事件循环。
 # 取值允许 @ ! $ % # & * ? ~ , ; : ( ) [ ] 等口令常见符号，避免含特殊字符的明文口令漏报；
-# 长度设上界（8..128）并要求完整的凭据键名，避免 author / auth_mode / token_ttl 等合法配置误报。
+# 长度设上界（8..2048，覆盖 JWT/base64 长令牌）并要求完整的凭据键名，
+# 避免 author / auth_mode / token_ttl 等合法配置误报；关键字线性预筛保证 O(n) 跳过。
 SECRET_VALUE_CHARS = r"A-Za-z0-9_\-./+=@!$%#&*?~,;:()\[\]\\\""
 SECRET_INLINE_VALUE_CHARS = r"A-Za-z0-9_\-./+=@!$%#&*?~,;:()\[\]\\\""
 SECRET_BARE_VALUE_CHARS = r"A-Za-z0-9_\-./+=@!$%#&*?~,;:()"
 # JSON 字符串可能带 \" 与 \\ 转义；先做有界反转义再按统一键值检测。
-SECRET_KV_RE = re.compile(r'"(?P<key>[A-Za-z0-9_.\-]{1,128})"\s*:\s*"(?P<val>(?:\\.|[^"\\]){0,256})"')
-SECRET_VALUE_RE = re.compile(r"(?!\$\{)[" + SECRET_VALUE_CHARS + r"]{8,128}\Z")
-BEARER_RE = re.compile(r"\bBearer\s+[A-Za-z0-9._~+/=-]{8,128}", re.IGNORECASE)
+SECRET_KV_RE = re.compile(r'"(?P<key>[A-Za-z0-9_.\-]{1,128})"\s*:\s*"(?P<val>(?:\\.|[^"\\]){0,2048})"')
+SECRET_VALUE_RE = re.compile(r"(?!\$\{)[" + SECRET_VALUE_CHARS + r"]{8,2048}\Z")
+BEARER_RE = re.compile(r"\bBearer\s+[A-Za-z0-9._~+/=-]{8,2048}", re.IGNORECASE)
 INLINE_SECRET_RE = re.compile(
     r"(?i)(?:^|[?&\s\"'`,{])"
     r"(?P<key>(?:[A-Za-z0-9]{0,32}[_-])?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|authorization|auth[_-]?token|token|private[_-]?key|cookie|session))"
     r"['\"]?\s*[:=]\s*"
-    r"(?:(?P<q>['\"])(?!\$\{)(?:\\.|(?!(?P=q))[" + SECRET_INLINE_VALUE_CHARS + r"]){8,128}(?P=q)"
-    r"|(?!\$\{)[" + SECRET_BARE_VALUE_CHARS + r"]{8,128}(?=[\s,;\]}\"'\r\n]|\Z))"
+    r"(?:(?P<q>['\"])(?!\$\{)(?:\\.|(?!(?P=q))[^\r\n]){8,2048}(?P=q)"
+    r"|(?!\$\{)[" + SECRET_BARE_VALUE_CHARS + r"]{8,2048}(?=[\s,;\]}\"'\r\n]|\Z))"
 )
-URL_CREDENTIAL_RE = re.compile(r"\b[a-z][a-z0-9+.-]*://[^\s/'\"@]{1,128}:[^\s/'\"@]{1,128}@")
+URL_CREDENTIAL_RE = re.compile(r"\b[a-z][a-z0-9+.-]*://[^\s/'\"@]{1,128}:[^\s/'\"@]{1,2048}@")
 PRIVATE_KEY_RE = re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----")
 AWS_KEY_RE = re.compile(r"\bAKIA[0-9A-Z]{16}\b")
 GITHUB_TOKEN_RE = re.compile(r"\bgh[pousr]_[A-Za-z0-9]{30,64}\b")

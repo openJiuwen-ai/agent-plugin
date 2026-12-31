@@ -568,3 +568,8 @@ def test_escaped_secret_url_credential_quoted_yaml_keys_and_null_env(tool):
     # JSON 引号紧跟凭据值末尾时也不漏报。
     inline_quoted = '{"mcp": {"servers": [{"name": "s1", "command": "python", "env": {"TOKEN": "sk-abcdefgh123456"}}]}}'
     assert "mcp.plaintext_secret" in _checks(_invoke(tool, config=inline_quoted))
+
+    # 超长 JWT / base64 明文凭据同样检出。
+    long_jwt = {"mcp": {"servers": [{"name": "s1", "command": "python",
+                                     "env": {"ACCESS_TOKEN": "eyJhbGciOiJIUzI1NiJ9." + "A" * 500 + ".sig"}}]}}
+    assert "mcp.plaintext_secret" in _checks(_invoke(tool, config=long_jwt))
