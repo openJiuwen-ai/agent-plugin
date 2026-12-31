@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import importlib.util
 import inspect
 import json
@@ -165,7 +166,7 @@ def test_caps_arrays_objects_depth_chars_and_total(tool):
     assert res["success"] is True
     assert res["truncated"] is True
     assert len(res["projected"]) <= 200
-    assert res["stats"]["total_chars_truncated"] == 1
+    assert res["stats"]["total_chars_truncated"] == len(res["projected"]) - 200
     assert res["stats"]["array_items_dropped"] == 96
     assert res["stats"]["object_keys_dropped"] == 75
     assert res["stats"]["chars_truncated"] == 480
@@ -180,6 +181,23 @@ def test_reserved_marker_slots_keep_key_and_item_caps(tool):
     assert len(data["meta"]) == 6
     assert "__truncated__" in data["items"][-1]
     assert "__truncated__" in data["meta"]
+
+
+def test_one_slot_caps_keep_truncated_marker_only(tool):
+    payload = {"items": list(range(10)), "meta": {f"k{i}": i for i in range(10)}}
+    obj_res = _invoke(tool, result=json.dumps(payload["meta"]), max_object_keys=1)
+    assert obj_res["success"] is True
+    obj = json.loads(obj_res["projected"])
+    assert len(obj) == 1
+    assert "__truncated__" in obj
+    assert obj_res["stats"]["object_keys_dropped"] == 10
+
+    arr_res = _invoke(tool, result=json.dumps(payload["items"]), max_array_items=1)
+    assert arr_res["success"] is True
+    arr = json.loads(arr_res["projected"])
+    assert len(arr) == 1
+    assert "__truncated__" in arr[0]
+    assert arr_res["stats"]["array_items_dropped"] == 10
 
 
 def test_depth_cap(tool):
@@ -255,6 +273,70 @@ def test_camel_case_sensitive_keys_are_redacted(tool):
     assert _DUMMY_SECRET not in res["projected"]
     assert _DUMMY_ACCESS_TOKEN not in res["projected"]
     assert res["projected"].count("[REDACTED]") == 5
+
+
+def test_extra_sensitive_camelcase_keys_are_redacted(tool):
+    payload = json.dumps({
+        "tenantCred": "VALUE123456",
+        "apiKey": _DUMMY_SECRET,
+        "setCookie": "sid=abc123456",
+    })
+    res = _invoke(tool, result=payload, sensitive_keys=["tenantCred"])
+    assert res["success"] is True
+    data = json.loads(res["projected"])
+    assert all(value == "[REDACTED]" for value in data.values())
+    assert res["stats"]["redacted_keys"] == 3
+
+
+def test_extra_camelcase_sensitive_keys_in_embedded_json(tool):
+    inner = json.dumps({"tenantCred": "VALUE123456", "authorization": "Bearer abcDEF123456xyz"})
+    res = _invoke(tool, result=json.dumps({"body": inner}), sensitive_keys=["tenantCred"])
+    assert res["success"] is True
+    assert "VALUE123456" not in res["projected"]
+    assert "abcDEF123456xyz" not in res["projected"]
+    assert res["stats"]["redacted_keys"] == 2
+
+
+def test_lowercase_scheme_and_basic_base64_credentials_are_redacted(tool):
+    basic = base64.b64encode(b"user:pass123456").decode("ascii")
+    res = _invoke(tool, result=f"bearer abcDEF123456xyz basic {basic}")
+    assert res["success"] is True
+    assert "abcDEF123456xyz" not in res["projected"]
+    assert basic not in res["projected"]
+    assert res["projected"].count("[REDACTED]") == 2
+
+
+def test_kv_prefix_and_plain_text_credentials(tool):
+    res = _invoke(tool, result="api_key=secretValue123456")
+    assert res["success"] is True
+    assert "secretValue123456" not in res["projected"]
+    assert res["projected"] == '"api_key=[REDACTED]"'
+
+    fragment = 'log: {"password":"secretvalue123"}'
+    res2 = _invoke(tool, result=fragment)
+    assert res2["success"] is True
+    assert "secretvalue123" not in res2["projected"]
+    assert '\\"password\\"=[REDACTED]' in res2["projected"]
+
+
+def test_embedded_json_honors_budget_and_extra_sensitive_keys(tool):
+    inner = json.dumps({"tenantCred": "VALUE123456", "k0": 0, "k1": 1, "k2": 2})
+    res = _invoke(tool, result=json.dumps({"body": inner}), sensitive_keys=["tenantCred"], max_object_keys=2)
+    assert res["success"] is True
+    assert "VALUE123456" not in res["projected"]
+    assert res["truncated"] is True
+    assert res["stats"]["object_keys_dropped"] == 3
+
+
+def test_total_chars_budget_never_exceeded(tool):
+    suffix = "...[TOTAL_TRUNCATED]"
+    for budget in (20, 40, 200):
+        res = _invoke(tool, result=json.dumps({"a": 1, "b": 2}) + " " + "x" * 500, max_total_chars=budget)
+        assert res["success"] is True
+        assert len(res["projected"]) <= budget
+        assert res["projected"].endswith(suffix)
+        assert res["truncated"] is True
+        assert res["stats"]["total_chars_truncated"] == len(res["projected"]) - budget
 
 
 def test_plain_english_is_not_over_redacted(tool):

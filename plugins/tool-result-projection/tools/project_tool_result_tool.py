@@ -9,6 +9,7 @@ reads the filesystem or intercepts tool returns transparently.
 
 from __future__ import annotations
 
+import base64
 import json
 import re
 from typing import Any
@@ -38,15 +39,31 @@ DEFAULT_SENSITIVE_KEYS = (
     "private_key",
 )
 SAFE_TOKEN_KEY_PARTS = ("max_tokens", "token_count", "tokenizer", "token_budget", "tokens_used")
-# 仅匹配大小写敏感的固定凭据 scheme（避免 "Basic configuration" / "Token budget" 等普通英文误伤），
-# 且凭据体要求至少 8 位并含数字或特殊字符（真实 token 形态）。
+# 凭据体要求至少 8 位且含数字或专用符号；Basic base64 凭据单独按 base64 形态判定，
+# 避免 "Basic configuration" / "Token budget" 等普通英文误伤。
 CREDENTIAL_VALUE_RE = re.compile(
-    r"\b(Bearer|Basic|Token|ApiKey)\s+[\"']?(?P<cred>[A-Za-z0-9._~+/=-]{8,})[\"']?"
+    r"\b(?P<scheme>Bearer|Basic|Token|ApiKey|bearer|basic|token|apikey)\s+[\"']?(?P<cred>[A-Za-z0-9._~+/=-]{8,})[\"']?"
 )
+# KV 兜底：[?&\s"'`{,^] 前缀覆盖串首、查询串与内嵌 JSON 片段（含引号前的键）。
 CREDENTIAL_KV_RE = re.compile(
-    r"(?i)([?&\s])(api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|cookie|session)"
-    r"\s*[:=]\s*[\"']?([A-Za-z0-9._~+/=-]{8,})"
+    r"(?i)(^|[?&\s\"'`,{])"
+    r"(?P<key>[\"']?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|cookie|session)[\"']?)"
+    r"\s*[:=]\s*[\"']?(?P<cred>[A-Za-z0-9._~+/=-]{8,})"
 )
+# Basic base64 凭据解码后应为含 ':' 的可打印 user:password；纯字母普通英文（如 Basic authentication）不误伤。
+BASIC_BASE64_RE = re.compile(r"^[A-Za-z0-9+/]{8,}={0,2}$")
+
+
+def _is_basic_credential(cred: str) -> bool:
+    if not BASIC_BASE64_RE.match(cred):
+        return False
+    try:
+        decoded = base64.b64decode(cred + "=" * (-len(cred) % 4), validate=True)
+    except ValueError:
+        return False
+    return b":" in decoded and all(32 <= ch < 127 for ch in decoded)
+
+
 AWS_KEY_RE = re.compile(r"\bAKIA[0-9A-Z]{16}\b")
 PEM_KEY_RE = re.compile(
     r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----",
@@ -73,7 +90,17 @@ def _is_sensitive_key(key: str, extra: set[str]) -> bool:
     )
 
 
-def _redact_string(text: str, stats: dict[str, int], depth: int) -> str:
+def _redact_string(
+    text: str,
+    stats: dict[str, int],
+    depth: int,
+    *,
+    max_array_items: int,
+    max_object_keys: int,
+    max_depth: int,
+    max_chars: int,
+    sensitive_keys: set[str],
+) -> str:
     # 内嵌 JSON 字符串（如 HTTP body 字段）先做有界结构化投影，防止内层敏感键明文泄漏，
     # 同时避免正则误吃 JSON 引号导致解析失败。
     stripped = text.strip()
@@ -87,11 +114,11 @@ def _redact_string(text: str, stats: dict[str, int], depth: int) -> str:
                 _project(
                     inner,
                     depth=depth + 1,
-                    max_array_items=25,
-                    max_object_keys=50,
-                    max_depth=6,
-                    max_chars=8000,
-                    sensitive_keys=set(),
+                    max_array_items=max_array_items,
+                    max_object_keys=max_object_keys,
+                    max_depth=min(max_depth, 6),
+                    max_chars=max_chars,
+                    sensitive_keys=sensitive_keys,
                     stats=stats,
                     nested=True,
                 ),
@@ -103,16 +130,17 @@ def _redact_string(text: str, stats: dict[str, int], depth: int) -> str:
         # 真实凭据通常含数字或专用符号；纯字母搭配（含句点/连字符结尾的普通英文，
         # 如 "Basic authentication." / "Token rate-limit applies"）不得误伤。
         cred = match.group("cred")
-        if any(ch.isalpha() or ch in "._~+/=-" for ch in cred) and not any(ch.isdigit() for ch in cred):
-            return match.group(0)
-        if not any(ch.isdigit() or ch in "._~+/=-" for ch in cred):
+        if match.group("scheme").lower() == "basic" and _is_basic_credential(cred):
+            stats["redacted_values"] += 1
+            return f"{match.group('scheme')} {REDACTED}"
+        if not any(ch.isdigit() or ch in "_~+/=" for ch in cred):
             return match.group(0)
         stats["redacted_values"] += 1
-        return f"{match.group(1)} {REDACTED}"
+        return f"{match.group('scheme')} {REDACTED}"
 
     def _kv_sub(match: re.Match[str]) -> str:
         stats["redacted_values"] += 1
-        return f"{match.group(1)}{match.group(2)}={REDACTED}"
+        return f"{match.group(1)}{match.group('key')}={REDACTED}"
 
     def _count_sub(_match: re.Match[str]) -> str:
         stats["redacted_values"] += 1
@@ -142,7 +170,7 @@ def _project(
             stats["depth_truncated"] += 1
             return {"__truncated__": "max_depth", "keys": len(value)}
         items = list(value.items())
-        limit = max(1, max_object_keys - 1) if len(items) > max_object_keys else max_object_keys
+        limit = max(0, max_object_keys - 1) if len(items) > max_object_keys else max_object_keys
         capped = items[:limit]
         dropped = len(items) - len(capped)
         if dropped:
@@ -175,7 +203,7 @@ def _project(
         if depth >= max_depth:
             stats["depth_truncated"] += 1
             return {"__truncated__": "max_depth", "items": len(value)}
-        limit = max(1, max_array_items - 1) if len(value) > max_array_items else max_array_items
+        limit = max(0, max_array_items - 1) if len(value) > max_array_items else max_array_items
         capped = value[:limit]
         dropped = len(value) - len(capped)
         if dropped:
@@ -198,7 +226,16 @@ def _project(
             out_list.append({"__truncated__": f"{dropped} array item(s) omitted"})
         return out_list
     if isinstance(value, str):
-        redacted = _redact_string(value, stats, depth)
+        redacted = _redact_string(
+            value,
+            stats,
+            depth,
+            max_array_items=max_array_items,
+            max_object_keys=max_object_keys,
+            max_depth=max_depth,
+            max_chars=max_chars,
+            sensitive_keys=sensitive_keys,
+        )
         if len(redacted) > max_chars:
             stats["chars_truncated"] += len(redacted) - max_chars
             return redacted[:max_chars] + "...[TRUNCATED]"
@@ -333,10 +370,10 @@ class ProjectToolResultTool(Tool):
             stats=stats,
         )
         serialized = json.dumps(projected, ensure_ascii=False, default=str)
+        suffix = "...[TOTAL_TRUNCATED]"
         if len(serialized) > max_total_chars:
-            suffix = "...[TOTAL_TRUNCATED]"
             serialized = serialized[: max(0, max_total_chars - len(suffix))] + suffix
-            stats["total_chars_truncated"] = 1
+            stats["total_chars_truncated"] = len(serialized) - max_total_chars
         truncated = any(
             stats[k] > 0
             for k in (
@@ -346,7 +383,7 @@ class ProjectToolResultTool(Tool):
                 "chars_truncated",
                 "total_chars_truncated",
             )
-        )
+        ) or (isinstance(raw, str) and len(serialized) < len(raw.strip()))
         return {
             "success": True,
             "projected": serialized,
