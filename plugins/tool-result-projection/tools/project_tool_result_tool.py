@@ -65,7 +65,7 @@ CREDENTIAL_KV_RE = re.compile(
     r"(?i)(^|[?&\s\"'`,{-])"
     r"(?P<key>[\"']?(?:(?:[a-z0-9_-]*?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|cookie|session|authorization|auth[_-]?token)[a-z0-9_-]*)|authorization|proxy[_-]?authorization|x[_-]?auth[_-]?token|token|private[_-]?key|id[_-]?token|set[_-]?cookie)[\"']?)"
     r"(?P<sep>\s*[:=]\s*)"
-    r"(?:(?P<q>[\"'])(?!(?:Bearer|Basic|Token|ApiKey)\s|\$\{)(?:\\.|(?!(?P=q))[^\r\n]){1,256}(?P<close>(?P=q))"
+    r"(?:(?P<q>[\"'])(?!(?:Bearer|Basic|Token|ApiKey)\s|\$\{)(?>(?:\\.|(?!(?P=q))[^\r\n])){1,256}(?P<close>(?P=q))"
     r"|[\"']?(?!(?:Bearer|Basic|Token|ApiKey)\s|\$\{)" + CREDENTIAL_KV_VALUE_RE + r")"
 )
 # 只对真正的凭据键（非 Bearer/Basic 等 scheme 前缀）执行 KV 掩码；

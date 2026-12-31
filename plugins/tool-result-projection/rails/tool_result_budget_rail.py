@@ -48,19 +48,19 @@ class ToolResultBudgetRail(DeepAgentRail):
         self._injected = False
 
     async def before_model_call(self, ctx: Any) -> None:
-        builder = self._builder
+        agent = getattr(ctx, "agent", None)
+        builder = getattr(agent, "system_prompt_builder", None) or getattr(agent, "prompt_builder", None)
         if builder is None:
-            agent = getattr(ctx, "agent", None) or self._agent
-            builder = getattr(agent, "system_prompt_builder", None) or getattr(agent, "prompt_builder", None)
+            builder = self._builder or getattr(self._agent, "system_prompt_builder", None) or getattr(self._agent, "prompt_builder", None)
         if builder is None or not hasattr(builder, "add_section"):
             return
         try:
             from openjiuwen.harness.prompts import PromptSection
         except ImportError:
             return
-        # 同一 rail 实例重复调用 before_model_call 时不重复注入，避免真实
-        # system_prompt_builder 按列表累积 section 造成提示语叠加。
-        if self._injected:
+        # 同一 rail 实例被 init 到新 agent 时，允许重新注入；同一 agent 上重复
+        # before_model_call 不重复注入，避免真实 system_prompt_builder 按列表累积提示语。
+        if self._injected and builder is self._builder:
             return
         if hasattr(builder, "remove_section"):
             builder.remove_section(_SECTION_NAME)
@@ -69,4 +69,5 @@ class ToolResultBudgetRail(DeepAgentRail):
         # 同时提供两键，保证 zh 约定与 SDK 默认 cn 渲染都能命中中文文案。
         content["cn"] = content["zh"]
         builder.add_section(PromptSection(name=_SECTION_NAME, content=content))
+        self._builder = builder
         self._injected = True
