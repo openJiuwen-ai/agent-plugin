@@ -61,9 +61,9 @@ PURE_ALPHA_CREDENTIAL_RE = re.compile(r"^[A-Za-z]{16,}$")
 # 引号包裹取值不跨引号边界，裸取值遇下一个 "key=" 片段停止，scheme 前缀交给
 # CREDENTIAL_VALUE_RE 保留处理。
 CREDENTIAL_KV_VALUE_RE = (
-    r"[A-Za-z0-9._~+/=@!$%#&*?:;,\\-]+"
+    r"[A-Za-z0-9._~+/=@!$%#*?:;,\\-]+"
     r"(?:[ \t]+(?![\w-]{1,64}\s*=[\"']?|[\w-]{1,64}\s*:\s*[\"']|\{)"
-    r"[A-Za-z0-9._~+/=@!$%#&*?:;,\\-]+)*"
+    r"[A-Za-z0-9._~+/=@!$%#*?:;,\\-]+)*"
 )
 # 仅在 CREDENTIAL_VALUE_RE 尚未处理 scheme 形态时，KV 兜底才接管；
 # 已脱敏的 "Bearer [REDACTED]" 由 _kv_sub 识别并跳过，避免重复掩码。
@@ -120,12 +120,14 @@ def _is_sensitive_key(key: str, extra: set[str]) -> bool:
         or any(lowered.endswith(suffix) for suffix in (
             "_token", "_secret", "_password", "_api_key", "_authorization", "_cookie", "_key",
         ))
-        # 已知敏感键作前缀（含 camelCase 归一化后的 authorizationHeader / cookieValue /
-        # sessionData / x_api_key_foo / set_cookie_foo / x_auth_token_foo 等形态）。
-        or any(lowered.startswith(k + "_") for k in DEFAULT_SENSITIVE_KEYS)
-        or lowered.startswith(
-            ("secret_", "password_", "passwd_", "token_", "api_key_", "apikey_", "private_key_", "privatekey_")
-        )
+        # 已知敏感键作前后缀或居中（含 camelCase 归一化后的 authorizationHeader /
+        # cookieValue / sessionData / x_api_key_foo / set_cookie_foo / x_auth_token_foo 等）。
+        or any(lowered == k or lowered.endswith("_" + k) or lowered.startswith(k + "_") or ("_" + k + "_") in lowered
+               for k in DEFAULT_SENSITIVE_KEYS)
+        or any(core in lowered for core in (
+            "secret", "password", "passwd", "authorization", "api_key", "apikey",
+            "access_token", "refresh_token", "private_key",
+        ))
     )
 
 

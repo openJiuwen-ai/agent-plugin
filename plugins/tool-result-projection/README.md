@@ -12,7 +12,7 @@ Redact credentials and bound bulky tool results with a structured preview and st
 
 ## 核心能力
 
-- **project_tool_result（tool）**：输入 `result`（JSON 字符串或任意文本）与可选预算 `max_array_items` / `max_object_keys` / `max_depth` / `max_chars` / `max_total_chars` / `sensitive_keys`；递归裁剪数组、对象键数、嵌套深度与字符串长度；掩码内置与自定义敏感键的值，并正则脱敏 `Bearer` / `Basic` / `Token` / `ApiKey` 凭据体（含凭据键名后的 scheme 前缀取值）；返回 `projected`、`truncated`、`redacted`、`stats`。只读入参，不写文件、不联网。
+- **project_tool_result（tool）**：输入 `result`（JSON 字符串或任意文本）与可选预算 `max_array_items` / `max_object_keys` / `max_depth` / `max_chars` / `max_total_chars` / `sensitive_keys`；递归裁剪数组、对象键数、嵌套深度与字符串长度；掩码内置与自定义敏感键的值，并正则脱敏 `Bearer` / `Basic` / `Token` / `ApiKey` 凭据体（含凭据键名后的 scheme 前缀取值；`Basic` / `Token` 后跟普通英文短语时保留原文，短令牌或纯字母令牌可能原样保留，投影结果需人工核查）；返回 `projected`、`truncated`、`redacted`、`stats`。只读入参，不写文件、不联网。
 - **tool-result-budget（skill）**：规定从调用工具到只引用 `projected`、如实报告裁剪统计的工作流与验收标准。
 - **ToolResultBudgetRail（rail）**：`before_model_call` 通过 `PromptSection` 注入结果预算提示，`uninit` 中 `remove_section` 清理，避免跨会话泄漏。
 

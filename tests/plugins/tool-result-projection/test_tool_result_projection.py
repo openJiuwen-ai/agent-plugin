@@ -729,6 +729,17 @@ def test_embedded_json_and_repeated_kv_do_not_blow_up(tool):
     assert english_guard["success"] is True
     assert "configuration" not in english_guard["projected"]
 
+    # 关键字居中的敏感键（my_secret_value / x_api_key_token）也要掩码。
+    inner_keys = _invoke(tool, result=json.dumps({"my_secret_value": "abcdefgh123456", "x_api_key_token": "abcdefgh123456"}))
+    assert inner_keys["success"] is True
+    assert all(json.loads(inner_keys["projected"])[k] == "[REDACTED]" for k in ("my_secret_value", "x_api_key_token"))
+
+    # KV 取值中的 & 是查询参数分隔符，掩码只覆盖凭据本身，不吞掉后续参数。
+    query = _invoke(tool, result="api_key=tok123456&next=hello")
+    assert query["success"] is True
+    assert "tok123456" not in query["projected"]
+    assert "next=hello" in query["projected"]
+
     # access_key= 等 *_key 形态凭据在纯文本路径也要脱敏。
     suffix_key = _invoke(tool, result="access_key=abcDEF123456")
     assert suffix_key["success"] is True
