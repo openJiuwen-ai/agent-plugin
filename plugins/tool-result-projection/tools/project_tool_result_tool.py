@@ -145,9 +145,7 @@ def _redact_string(
                 nested=True,
             )
             rendered = json.dumps(projected_inner, ensure_ascii=False, default=str)
-            if len(rendered) > max_chars:
-                stats["chars_truncated"] += len(rendered) - max_chars
-                return rendered[:max_chars] + "...[TRUNCATED]"
+            # 长度裁剪与 chars_truncated 统计统一由 _project 调用方处理，避免重复计数。
             return rendered
 
     def _sub(match: re.Match[str]) -> str:
@@ -155,7 +153,13 @@ def _redact_string(
         # 也视为凭据；短纯字母搭配（含句点/连字符结尾的普通英文，如 "Basic authentication." /
         # "Token rate-limit applies"）不得误伤。
         cred = match.group("cred")
-        if match.group("scheme").lower() == "basic" and _is_basic_credential(cred):
+        scheme = match.group("scheme").lower()
+        if scheme == "basic" and _is_basic_credential(cred):
+            stats["redacted_values"] += 1
+            return f"{match.group('scheme')} {REDACTED}"
+        # Bearer / ApiKey 并非常见英文前导词：凭据体长度 >= 8 即掩码，
+        # 覆盖含 '-' / '.' 分隔的纯字母令牌；Basic / Token 保留英文短语规避。
+        if scheme in ("bearer", "apikey") and len(cred) >= 8:
             stats["redacted_values"] += 1
             return f"{match.group('scheme')} {REDACTED}"
         if not (any(ch.isdigit() or ch in "_~+/=@!$%#&*?" for ch in cred) or PURE_ALPHA_CREDENTIAL_RE.match(cred)):

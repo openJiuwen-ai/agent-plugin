@@ -667,3 +667,19 @@ def test_embedded_json_and_repeated_kv_do_not_blow_up(tool):
     res2 = _invoke(tool, result=noisy)
     assert res2["success"] is True
     assert "abcdefgh1234" not in res2["projected"]
+
+    # 内嵌 JSON 截断只统计一次，不再重复累加 14 个后缀字符。
+    nested = json.dumps({"body": json.dumps({"a": "x" * 200})})
+    res3 = _invoke(tool, result=nested, max_chars=20)
+    assert res3["success"] is True
+    assert res3["stats"]["chars_truncated"] == 203
+
+    # Bearer / ApiKey 后跟含 '-' / '.' 的纯字母令牌也应掩码。
+    for text in (
+        "Authorization: Bearer my-secret-token-value",
+        "curl -H 'Authorization: ApiKey abc.def-ghi-jkl'",
+    ):
+        res4 = _invoke(tool, result=text)
+        assert res4["success"] is True
+        assert "my-secret-token-value" not in res4["projected"]
+        assert "abc.def-ghi-jkl" not in res4["projected"]
