@@ -598,3 +598,25 @@ def test_bearer_special_chars_secret_key_and_tuple_are_handled(tool):
     res3 = _invoke(tool, result=(Obj(1), "Bearer abcdefgh1234"))
     assert res3["success"] is True
     assert "abcdefgh1234" not in res3["projected"]
+
+
+def test_kv_spaces_colons_and_unknown_object_char_budget(tool):
+    for text in (
+        "password: p@ss word:2026",
+        "api_key: tok:en with spaces",
+        'config: {"password": "p@ss word:2026", "next": "ok"}',
+    ):
+        res = _invoke(tool, result=text)
+        assert res["success"] is True
+        assert "p@ss word:2026" not in res["projected"]
+        assert "tok:en with spaces" not in res["projected"]
+        assert res["stats"]["redacted_values"] >= 1
+
+    class Obj:
+        def __str__(self):
+            return "plain-payload=" + "abcdefghij" * 20
+
+    res2 = _invoke(tool, result=Obj(), max_chars=40)
+    assert res2["success"] is True
+    assert len(json.loads(res2["projected"])) <= 40 + len("...[TRUNCATED]")
+    assert res2["stats"]["chars_truncated"] > 0

@@ -52,10 +52,23 @@ PURE_ALPHA_CREDENTIAL_RE = re.compile(r"^[A-Za-z]{16,}$")
 # KV 兜底：[?&\s"'`{,^ -] 前缀覆盖串首、查询串、连字符前缀与内嵌 JSON 片段（含引号前的键）。
 # 键名支持常见凭据键及其前缀/后缀扩展（如 SecretAccessKey、x-api-key、
 # authorization、proxy-authorization、x-auth-token）。
+# KV 凭据值允许含空格与冒号（如 "p@ss word:2026" / URL 编码令牌），
+# 避免只脱敏前缀导致后半段明文残留；引号包裹的取值不跨引号边界，
+# 裸取值不含空格以免吞掉后续 "key=value" 片段。
+# KV 凭据值允许含空格与冒号（如 "p@ss word:2026" / URL 编码令牌），
+# 避免只脱敏前缀导致后半段明文残留；遇到下一个 "key=" 片段或 "[REDACTED]"
+# 占位时停止，防止吞掉相邻凭据字段；scheme 前缀交给 CREDENTIAL_VALUE_RE 保留。
+CREDENTIAL_KV_VALUE_RE = (
+    r"[A-Za-z0-9._~+/=@!$%#&*?:-]+"
+    r"(?:[ \t]+(?![\w-]{1,64}\s*=[\"']?|[\w-]{1,64}\s*:\s*[\"']|\{)"
+    r"[A-Za-z0-9._~+/=@!$%#&*?:-]+)*"
+)
 CREDENTIAL_KV_RE = re.compile(
     r"(?i)(^|[?&\s\"'`,{-])"
     r"(?P<key>[\"']?(?:(?:[a-z0-9_-]*?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|cookie|session|authorization|auth[_-]?token)[a-z0-9_-]*)|authorization|proxy[_-]?authorization|x[_-]?auth[_-]?token|token|private[_-]?key|id[_-]?token|set[_-]?cookie)[\"']?)"
-    r"(?P<sep>\s*[:=]\s*)[\"']?(?P<cred>(?!Bearer\s|Basic\s|Token\s|ApiKey\s)[A-Za-z0-9._~+/=@!$%#&*?-]+)"
+    r"(?P<sep>\s*[:=]\s*)"
+    r"(?:(?P<q>[\"'])(?!(?:Bearer|Basic|Token|ApiKey)\s|\$\{)[^\"'\\\r\n]{1,256}(?P=q)"
+    r"|[\"']?(?!(?:Bearer|Basic|Token|ApiKey)\s|\$\{)" + CREDENTIAL_KV_VALUE_RE + r")"
 )
 # 只对真正的凭据键（非 Bearer/Basic 等 scheme 前缀）执行 KV 掩码；
 # "Authorization: Bearer <cred>" 交给 CREDENTIAL_VALUE_RE 保留 scheme 处理。
@@ -278,8 +291,23 @@ def _project(
             stats=stats,
             nested=nested,
         )
-    # 未识别类型（如自定义对象）转字符串后走脱敏，不原样透传绕过预算。
-    return _redact_string(str(value), stats, depth, max_array_items=max_array_items, max_object_keys=max_object_keys, max_depth=max_depth, max_chars=max_chars, sensitive_keys=sensitive_keys)
+    # 未识别类型（如自定义对象）转字符串后同样走单段长度上限、脱敏与裁剪统计，
+    # 避免绕过 max_chars 与 stats.chars_truncated。
+    object_text = str(value)
+    redacted = _redact_string(
+        object_text,
+        stats,
+        depth,
+        max_array_items=max_array_items,
+        max_object_keys=max_object_keys,
+        max_depth=max_depth,
+        max_chars=max_chars,
+        sensitive_keys=sensitive_keys,
+    )
+    if len(redacted) > max_chars:
+        stats["chars_truncated"] += len(redacted) - max_chars
+        return redacted[:max_chars] + "...[TRUNCATED]"
+    return redacted
 
 
 class ProjectToolResultTool(Tool):
