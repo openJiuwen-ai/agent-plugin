@@ -134,13 +134,37 @@ def test_redacts_kv_aws_and_pem_without_scheme(tool):
 
 
 def test_bytes_value_is_redacted(tool):
-    res = _invoke(tool, result=json.dumps({"blob": "bytes-marker"}))
+    # 真正传 bytes 入参（工具输入允许任意 JSON 值），验证脱敏与裁剪行为。
+    res = asyncio.run(tool.invoke({"result": {"blob": b"Bearer SUPERSECRETVALUE123"}}))
     assert res["success"] is True
-    # bytes are not JSON-serializable; verify direct invoke path with a dict object
-    res2 = asyncio.run(tool.invoke({"result": {"blob": b"Bearer SUPERSECRETVALUE123"}}))
+    assert json.loads(res["projected"])["blob"] == "[REDACTED]"
+    assert "SUPERSECRETVALUE123" not in res["projected"]
+    assert res["redacted"] is True
+    assert res["stats"]["redacted_values"] == 1
+    assert res["truncated"] is False
+
+    # 多个 bytes 值与裁剪预算同时生效时，bytes 脱敏且统计真实裁剪数
+    # （max_array_items=1 时预留 1 个标记槽，不保留原条目）。
+    res2 = asyncio.run(
+        tool.invoke({"result": {"blobs": [b"raw-secret-" + b"x" * 20] * 5}, "max_array_items": 1})
+    )
     assert res2["success"] is True
-    assert json.loads(res2["projected"])["blob"] == "[REDACTED]"
-    assert res2["stats"]["redacted_values"] == 1
+    data = json.loads(res2["projected"])
+    assert data["blobs"] == [{"__truncated__": "5 array item(s) omitted"}]
+    assert res2["stats"]["redacted_values"] == 0
+    assert res2["stats"]["array_items_dropped"] == 5
+    assert res2["truncated"] is True
+
+    # 预算 > 1 时保留条目并真实脱敏 bytes，同时裁掉其余条目。
+    res3 = asyncio.run(
+        tool.invoke({"result": {"blobs": [b"raw-secret-" + b"x" * 20] * 5}, "max_array_items": 3})
+    )
+    assert res3["success"] is True
+    data3 = json.loads(res3["projected"])
+    assert data3["blobs"] == ["[REDACTED]", "[REDACTED]", {"__truncated__": "3 array item(s) omitted"}]
+    assert res3["stats"]["redacted_values"] == 2
+    assert res3["stats"]["array_items_dropped"] == 3
+    assert res3["truncated"] is True
 
 
 def test_basic_and_uppercase_keys(tool):
@@ -319,7 +343,7 @@ def test_kv_prefix_and_plain_text_credentials(tool):
     res2 = _invoke(tool, result=fragment)
     assert res2["success"] is True
     assert "secretvalue123" not in res2["projected"]
-    assert '\\"password\\"=[REDACTED]' in res2["projected"]
+    assert '\\"password\\":[REDACTED]' in res2["projected"]
 
 
 def test_kv_prefix_variants_and_hyphenated_keys(tool):
@@ -337,7 +361,7 @@ def test_kv_prefix_variants_and_hyphenated_keys(tool):
     quoted = _invoke(tool, result=f'"{_DUMMY_KV_KEY}": "{_DUMMY_KV_SECRET}"')
     assert quoted["success"] is True
     assert _DUMMY_KV_SECRET not in quoted["projected"]
-    assert '\\"' + _DUMMY_KV_KEY + '\\"=[REDACTED]' in quoted["projected"]
+    assert '\\"' + _DUMMY_KV_KEY + '\\": [REDACTED]' in quoted["projected"]
 
 
 def test_pure_alpha_long_bearer_and_apikey_credentials_are_redacted(tool):
@@ -442,3 +466,100 @@ def test_uppercase_scheme_and_bare_kv_keys_are_redacted(tool):
     assert res["success"] is True
     assert "abcdefgh12345678" not in res["projected"]
     assert res["projected"].count("[REDACTED]") >= 4
+
+
+def test_authorization_kv_variants_without_scheme_are_redacted(tool):
+    for text in ("Authorization: dXNlcjpwYXNzMTIzNDU2", "authorization=abcdef123456"):
+        res = _invoke(tool, result=text)
+        assert res["success"] is True
+        assert "dXNlcjpwYXNzMTIzNDU2" not in res["projected"]
+        assert "abcdef123456" not in res["projected"]
+        assert "= [REDACTED]" not in res["projected"]
+        assert res["projected"].count("[REDACTED]") == 1
+        assert res["redacted"] is True
+    for text in ("Proxy-Authorization: pdq12345", "x-auth-token: xa123456"):
+        res2 = _invoke(tool, result=text)
+        assert res2["success"] is True
+        assert "pdq12345" not in res2["projected"]
+        assert "xa123456" not in res2["projected"]
+        assert res2["stats"]["redacted_values"] == 1
+
+
+def test_short_credential_kv_is_redacted_without_ordinary_text_collateral(tool):
+    for text in ("api_key=abcd", "password=ab12", "token=xyz9"):
+        res = _invoke(tool, result=text)
+        assert res["success"] is True
+        assert res["projected"].endswith('=[REDACTED]"')
+        assert res["stats"]["redacted_values"] == 1
+    ordinary = "status=ok mode=fast limit=1000 retry=3"
+    res2 = _invoke(tool, result=ordinary)
+    assert res2["success"] is True
+    assert res2["redacted"] is False
+    assert ordinary in json.loads(res2["projected"])
+
+
+def test_redaction_and_reserialization_alone_do_not_set_truncated(tool):
+    redacted_text = "Authorization: dXNlcjpwYXNzMTIzNDU2"
+    res = _invoke(tool, result=redacted_text)
+    assert res["success"] is True
+    assert res["redacted"] is True
+    assert res["truncated"] is False
+    assert all(res["stats"][k] == 0 for k in (
+        "array_items_dropped", "object_keys_dropped", "depth_truncated",
+        "chars_truncated", "total_chars_truncated",
+    ))
+
+    # 缩进 JSON 重新序列化后体积变大/变小，都不应判为裁剪。
+    pretty = '{\n  "a": 1,\n  "b": "hello"\n}'
+    res2 = _invoke(tool, result=pretty)
+    assert res2["success"] is True
+    assert res2["truncated"] is False
+    assert json.loads(res2["projected"]) == {"a": 1, "b": "hello"}
+
+    # 仅脱敏与 JSON 转义导致变短时，truncated 仍为 False。
+    res3 = _invoke(tool, result=json.dumps({"password": "abcdefgh123456"}))
+    assert res3["success"] is True
+    assert res3["redacted"] is True
+    assert res3["truncated"] is False
+    assert len(res3["projected"]) < len(json.dumps({"password": "abcdefgh123456"}))
+
+    # 纯文本脱敏后变短也不应判为裁剪。
+    res3b = _invoke(tool, result="Authorization: dXNlcjpwYXNzMTIzNDU2 extra")
+    assert res3b["success"] is True
+    assert res3b["redacted"] is True
+    assert res3b["truncated"] is False
+    assert len(res3b["projected"]) < len(json.dumps("Authorization: dXNlcjpwYXNzMTIzNDU2 extra"))
+
+    # 真正裁剪（total_chars_truncated）仍必须置 truncated=True。
+    res4 = _invoke(tool, result=pretty, max_total_chars=10)
+    assert res4["truncated"] is True
+    assert res4["stats"]["total_chars_truncated"] > 0
+
+
+def test_rail_uses_zh_content_key_and_renders_chinese(rail_module):
+    from openjiuwen.harness.prompts import PromptSection
+
+    content = rail_module._SECTION_CONTENT
+    assert "zh" in content and "en" in content
+    assert "cn" not in content
+    assert "投影" in content["zh"]
+
+    sections = {}
+
+    class Builder:
+        def add_section(self, section):
+            sections[section.name] = section
+
+        def remove_section(self, name):
+            sections.pop(name, None)
+
+    agent = SimpleNamespace(system_prompt_builder=Builder())
+    rail = rail_module.ToolResultBudgetRail()
+    rail.init(agent)
+    asyncio.run(rail.before_model_call(SimpleNamespace(agent=agent)))
+    section = sections["tool_result_budget_guide"]
+    assert isinstance(section, PromptSection)
+    assert section.render("zh") == content["zh"]
+    assert section.render("cn") == content["zh"]
+    assert section.render("en") == content["en"]
+    rail.uninit(agent)

@@ -10,9 +10,9 @@ from openjiuwen.harness.rails.base import DeepAgentRail
 
 _SECTION_NAME = "tool_result_budget_guide"
 _SECTION_CONTENT = {
-    "cn": (
-        "工具结果入模前先做投影：当工具返回超过 25 条数组、50 个对象键、32 层嵌套或" \
-        "8000 字符，或含 authorization / api_key / token / password / cookie 等凭据字段时，" \
+    "zh": (
+        "工具结果入模前先做投影：当工具返回超过 25 条数组、50 个对象键、32 层嵌套或"
+        "8000 字符，或含 authorization / api_key / token / password / cookie 等凭据字段时，"
         "先调用 project_tool_result 脱敏并裁剪，再复述结果；不要把原始凭据原样带入回复。"
     ),
     "en": (
@@ -56,4 +56,8 @@ class ToolResultBudgetRail(DeepAgentRail):
             return
         if hasattr(builder, "remove_section"):
             builder.remove_section(_SECTION_NAME)
-        builder.add_section(PromptSection(name=_SECTION_NAME, content=_SECTION_CONTENT))
+        content = dict(_SECTION_CONTENT)
+        # SDK PromptSection.render("cn") 以 "cn" 为用户中文键；manifest/catalog 统一用 "zh"。
+        # 同时提供两键，保证 zh 约定与 SDK 默认 cn 渲染都能命中中文文案。
+        content["cn"] = content["zh"]
+        builder.add_section(PromptSection(name=_SECTION_NAME, content=content))

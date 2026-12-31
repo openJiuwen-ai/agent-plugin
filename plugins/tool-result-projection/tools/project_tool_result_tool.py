@@ -47,12 +47,20 @@ CREDENTIAL_VALUE_RE = re.compile(
     re.IGNORECASE,
 )
 PURE_ALPHA_CREDENTIAL_RE = re.compile(r"^[A-Za-z]{16,}$")
+# 凭据体至少 4 位：短凭据（如 abcd / abcd1234）明文泄露风险高于误伤，
+# 因此 KV 路径不再依赖 8 字符下限，而是依靠凭据键名锚定；非凭据键不受影响。
 # KV 兜底：[?&\s"'`{,^ -] 前缀覆盖串首、查询串、连字符前缀与内嵌 JSON 片段（含引号前的键）。
-# 键名支持常见凭据键及其前缀/后缀扩展（如 SecretAccessKey、x-api-key、api_key）。
+# 键名支持常见凭据键及其前缀/后缀扩展（如 SecretAccessKey、x-api-key、
+# authorization、proxy-authorization、x-auth-token）。
 CREDENTIAL_KV_RE = re.compile(
     r"(?i)(^|[?&\s\"'`,{-])"
-    r"(?P<key>[\"']?(?:(?:[a-z0-9_-]*?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|cookie|session)[a-z0-9_-]*)|token|private[_-]?key|id[_-]?token|set[_-]?cookie)[\"']?)"
-    r"\s*[:=]\s*[\"']?(?P<cred>[A-Za-z0-9._~+/=-]{8,})"
+    r"(?P<key>[\"']?(?:(?:[a-z0-9_-]*?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|cookie|session|authorization|auth[_-]?token)[a-z0-9_-]*)|authorization|proxy[_-]?authorization|x[_-]?auth[_-]?token|token|private[_-]?key|id[_-]?token|set[_-]?cookie)[\"']?)"
+    r"(?P<sep>\s*[:=]\s*)[\"']?(?P<cred>(?!Bearer\s|Basic\s|Token\s|ApiKey\s)[A-Za-z0-9._~+/=-]{4,})"
+)
+# 只对真正的凭据键（非 Bearer/Basic 等 scheme 前缀）执行 KV 掩码；
+# "Authorization: Bearer <cred>" 交给 CREDENTIAL_VALUE_RE 保留 scheme 处理。
+CREDENTIAL_KV_KEY_RE = re.compile(
+    r"(?i)(?:(?:[a-z0-9_-]*?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|cookie|session|authorization|auth[_-]?token)[a-z0-9_-]*)|authorization|proxy[_-]?authorization|x[_-]?auth[_-]?token|token|private[_-]?key|id[_-]?token|set[_-]?cookie)\Z"
 )
 # Basic base64 凭据解码后应为含 ':' 的可打印 user:password；纯字母普通英文（如 Basic authentication）不误伤。
 BASIC_BASE64_RE = re.compile(r"^[A-Za-z0-9+/]{8,}={0,2}$")
@@ -144,8 +152,15 @@ def _redact_string(
         return f"{match.group('scheme')} {REDACTED}"
 
     def _kv_sub(match: re.Match[str]) -> str:
+        key = match.group("key").strip("'\"")
+        if not CREDENTIAL_KV_KEY_RE.match(key):
+            return match.group(0)
+        sep = match.group("sep")
+        if sep.endswith("="):
+            # 保留原始 "key=value" 写法（包括带引号键的 `\"password\"=[REDACTED]`）。
+            sep = "="
         stats["redacted_values"] += 1
-        return f"{match.group(1)}{match.group('key')}={REDACTED}"
+        return f"{match.group(1)}{match.group('key')}{sep}{REDACTED}"
 
     def _count_sub(_match: re.Match[str]) -> str:
         stats["redacted_values"] += 1
@@ -393,7 +408,7 @@ class ProjectToolResultTool(Tool):
                 "chars_truncated",
                 "total_chars_truncated",
             )
-        ) or (isinstance(raw, str) and len(serialized) < len(raw.strip()))
+        )
         return {
             "success": True,
             "projected": serialized,
