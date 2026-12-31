@@ -41,7 +41,7 @@ INLINE_SECRET_RE = re.compile(
     r"(?:(?P<q>['\"])(?!\$\{)(?>(?:\\.|(?!(?P=q))[^\r\n])){8,2048}(?P=q)"
     r"|(?!\$\{)[" + SECRET_BARE_VALUE_CHARS + r"]{8,2048}(?=[\s,;\]}\"'\r\n]|\Z))"
 )
-URL_CREDENTIAL_RE = re.compile(r"\b[a-z][a-z0-9+.-]*://(?!\$\{)[^\s/'\"@]{1,128}:(?!\$\{)[^\s/'\"@]{1,2048}@")
+URL_USERINFO_RE = re.compile(r"\b[a-z][a-z0-9+.-]*://[^\s/'\"@]{1,128}:([^\s/'\"@]{1,2048})@", re.IGNORECASE)
 PRIVATE_KEY_RE = re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----")
 AWS_KEY_RE = re.compile(r"\bAKIA[0-9A-Z]{16}\b")
 GITHUB_TOKEN_RE = re.compile(r"\bgh[pousr]_[A-Za-z0-9]{30,64}\b")
@@ -105,8 +105,8 @@ def _contains_plaintext_secret(serialized: str) -> bool:
         or PRIVATE_KEY_RE.search(serialized)
         or AWS_KEY_RE.search(serialized)
         or GITHUB_TOKEN_RE.search(serialized)
-        or URL_CREDENTIAL_RE.search(serialized)
         or INLINE_SECRET_RE.search(serialized)
+        or any(_looks_like_secret_value(m.group(1)) for m in URL_USERINFO_RE.finditer(serialized))
     )
 
 

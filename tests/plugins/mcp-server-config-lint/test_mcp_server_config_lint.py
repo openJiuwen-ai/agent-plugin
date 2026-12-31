@@ -569,10 +569,13 @@ def test_escaped_secret_url_credential_quoted_yaml_keys_and_null_env(tool):
     inline_quoted = '{"mcp": {"servers": [{"name": "s1", "command": "python", "env": {"TOKEN": "sk-abcdefgh123456"}}]}}'
     assert "mcp.plaintext_secret" in _checks(_invoke(tool, config=inline_quoted))
 
-    # 合规的环境变量引用 URL 不误报。
-    env_url = {"mcp": {"servers": [{"name": "s1", "transport": "streamable-http",
-                                    "url": "https://${MCP_USER}:${MCP_PASS}@host/mcp"}]}}
-    assert "mcp.plaintext_secret" not in _checks(_invoke(tool, config=env_url))
+    # 合规的环境变量引用 URL 不误报（含混合 userinfo）。
+    for url in ("https://${MCP_USER}:${MCP_PASS}@host/mcp", "https://user:${MCP_PASS}@host/mcp"):
+        env_url = {"mcp": {"servers": [{"name": "s1", "transport": "streamable-http", "url": url}]}}
+        assert "mcp.plaintext_secret" not in _checks(_invoke(tool, config=env_url))
+    mixed_secret = {"mcp": {"servers": [{"name": "s1", "transport": "streamable-http",
+                                        "url": "https://${MCP_USER}:secretpass123@host/mcp"}]}}
+    assert "mcp.plaintext_secret" in _checks(_invoke(tool, config=mixed_secret))
 
     # 超长 JWT / base64 明文凭据同样检出。
     long_jwt = {"mcp": {"servers": [{"name": "s1", "command": "python",
