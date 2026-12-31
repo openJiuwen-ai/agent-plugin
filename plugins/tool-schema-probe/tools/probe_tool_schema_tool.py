@@ -48,7 +48,9 @@ def _annotation_union_branches(ann: ast.AST) -> tuple[set[str], bool, bool]:
             sub_types, sub_none, _ = _annotation_union_branches(inner)
             return sub_types, sub_none or name == "Optional", True
     text = ast.unparse(ann)
-    return {text}, text == "None", False
+    if text == "None":
+        return set(), True, False
+    return {text}, False, False
 
 
 def _union_annotation_risk(ann: ast.AST) -> bool:
@@ -173,8 +175,6 @@ def _check_schema_shape(
         elif isinstance(sub, list):
             for idx, item in enumerate(sub):
                 _check_schema_shape(item, path=f"{path}.{nested_key}[{idx}]", depth=depth + 1, findings=findings)
-        elif sub is False and nested_key == "additionalProperties":
-            continue
     if "patternProperties" in schema and isinstance(schema["patternProperties"], dict):
         pattern_map = schema["patternProperties"]
         if not all(isinstance(k, str) for k in pattern_map):
@@ -266,12 +266,28 @@ def _validate_value(
                 })
         ap = schema.get("additionalProperties")
         pp = schema.get("patternProperties")
-        pp_patterns = [re.compile(p) for p in pp if isinstance(pp, dict) and isinstance(p, str)] if isinstance(pp, dict) else []
+        pp_rules: list[tuple[re.Pattern[str], Any]] = []
+        if isinstance(pp, dict):
+            for pattern, sub in pp.items():
+                if not isinstance(pattern, str):
+                    continue
+                try:
+                    pp_rules.append((re.compile(pattern), sub))
+                except re.error as exc:
+                    findings.append({
+                        "severity": "error",
+                        "check": "schema.patternProperties",
+                        "path": path,
+                        "message": f"patternProperties 正则 {pattern!r} 非法: {exc}",
+                    })
         for key, sub in value.items():
             if key in props:
                 _validate_value(props[key], sub, path=f"{path}.{key}", findings=findings, stats=stats)
-            elif any(pat.search(key) for pat in pp_patterns):
-                # Regex-matched keys are covered by _check_schema_shape; no sample schema to check against.
+            elif any(pat.search(key) for pat, _ in pp_rules):
+                # 命中 patternProperties 的键按其子 Schema 递归校验，跳过 additionalProperties 分支。
+                sub_schema = next((s for pat, s in pp_rules if pat.search(key)), None)
+                if isinstance(sub_schema, dict):
+                    _validate_value(sub_schema, sub, path=f"{path}.{key}", findings=findings, stats=stats)
                 continue
             elif ap is False:
                 findings.append({
@@ -346,7 +362,7 @@ class ProbeToolSchemaTool(Tool):
     async def invoke(self, inputs: Any, **kwargs: Any) -> dict[str, Any]:
         try:
             return await self._run_probe(inputs)
-        except (RecursionError, ValueError, TypeError) as exc:
+        except (RecursionError, ValueError, TypeError, re.error) as exc:
             return {"success": False, "error": f"Schema 体检失败: {exc}"}
 
     async def _run_probe(self, inputs: Any) -> dict[str, Any]:

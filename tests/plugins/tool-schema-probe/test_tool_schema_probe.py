@@ -220,7 +220,7 @@ def test_union_enum_and_pattern_properties_and_array_branch_shape(tool):
     res_bad = _invoke(tool, schema=bad_enum, samples=[{"choice": 1}])
     assert "schema.enum" in _checks(res_bad)
 
-    bad_pp = {"type": "object", "patternProperties": {"^x-": {"type": "unknown"}}}
+    bad_pp = {"type": "object", "patternProperties": {"^x-": {"type": "unknown"}}, "additionalProperties": False}
     res_pp = _invoke(tool, schema=bad_pp, samples=[{"x-a": "anything"}])
     assert "schema.type" in _checks(res_pp)
     assert "payload.additionalProperties_forbidden" not in _checks(res_pp)
@@ -239,6 +239,54 @@ def test_union_enum_and_pattern_properties_and_array_branch_shape(tool):
     res_arr = _invoke(tool, schema=array_branch, samples=[{"rows": [{}]}])
     assert res_arr["success"] is True, res_arr
     assert "schema.forbidden" not in _checks(res_arr)
+
+
+def test_union_annotation_none_branch_counted_once(tool):
+    """None is a single branch in int|None and Union[int, None]; only >=3 branches warn."""
+    safe = (
+        "from typing import Optional, Union\n"
+        "@tool\ndef f(a: int | None = None, b: Union[int, None] = None, c: Optional[str] = None):\n"
+        "    return a, b, c\n"
+    )
+    res = _invoke(tool, schema=_good_schema(), python_source=safe)
+    assert res["success"] is True
+    assert "python_source.union_annotation" not in {w["check"] for w in res["warnings"]}
+
+    risky = "@tool\ndef f(a: int | str | None = None):\n    return a\n"
+    res2 = _invoke(tool, schema=_good_schema(), python_source=risky)
+    assert "python_source.union_annotation" in {w["check"] for w in res2["warnings"]}
+
+
+def test_invalid_pattern_properties_regex_returns_structured_error(tool):
+    schema = {"type": "object", "patternProperties": {"[unclosed": {"type": "integer"}}}
+    res = _invoke(tool, schema=schema, samples=[{"x-a": 1}])
+    assert res["success"] is False
+    assert "schema.patternProperties" in _checks(res)
+    assert any("[unclosed" in e["message"] for e in res["errors"])
+
+
+def test_pattern_properties_samples_are_validated_recursively(tool):
+    schema = {
+        "type": "object",
+        "patternProperties": {"^x-": {"type": "object", "properties": {"n": {"type": "integer", "enum": [1, 2]}}, "required": ["n"]}},
+        "additionalProperties": False,
+    }
+    res = _invoke(tool, schema=schema, samples=[{"x-a": {"n": 2}}])
+    assert res["success"] is True, res
+    assert "payload.additionalProperties_forbidden" not in _checks(res)
+
+    bad = _invoke(tool, schema=schema, samples=[{"x-a": {"n": 99}, "y-b": 1}])
+    assert bad["success"] is False
+    assert "payload.enum_mismatch" in _checks(bad)
+    assert "payload.additionalProperties_forbidden" in _checks(bad)
+
+    bad_type = _invoke(tool, schema=schema, samples=[{"x-a": {"n": "wrong"}}])
+    assert bad_type["success"] is False
+    assert "payload.type_mismatch" in _checks(bad_type)
+
+    bad_required = _invoke(tool, schema=schema, samples=[{"x-a": {}}])
+    assert bad_required["success"] is False
+    assert "payload.missing_required" in _checks(bad_required)
 
 
 def test_stream_yields_one_result(tool):
