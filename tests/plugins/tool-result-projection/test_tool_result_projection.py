@@ -751,6 +751,18 @@ def test_embedded_json_and_repeated_kv_do_not_blow_up(tool):
     assert "secretpass123" not in cred_key["projected"]
     assert d["tokenizer_api_key"] == "[REDACTED]"
 
+    # URL / host:port / 版本号等普通字典键不截断、不折叠丢数据；token_usage 等元数据键不误脱敏。
+    benign_keys = _invoke(tool, result=json.dumps({
+        "https://api.example.com/v1": "a", "https://api.example.com/v2": "b",
+        "host:10.0.0.1": "c", "config:v2.0.1": "d", "token_usage": 10, "token_limit": 100,
+    }))
+    assert benign_keys["success"] is True
+    benign_d = json.loads(benign_keys["projected"])
+    assert benign_d == {
+        "https://api.example.com/v1": "a", "https://api.example.com/v2": "b",
+        "host:10.0.0.1": "c", "config:v2.0.1": "d", "token_usage": 10, "token_limit": 100,
+    }
+
     # 关键字居中的敏感键（my_secret_value / x_api_key_token）也要掩码。
     inner_keys = _invoke(tool, result=json.dumps({"my_secret_value": "abcdefgh123456", "x_api_key_token": "abcdefgh123456"}))
     assert inner_keys["success"] is True

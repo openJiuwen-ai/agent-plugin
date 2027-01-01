@@ -82,15 +82,29 @@ CREDENTIAL_KV_KEY_RE = re.compile(
 )
 # Basic base64 凭据解码后应为含 ':' 的可打印 user:password；纯字母普通英文（如 Basic authentication）不误伤。
 BASIC_BASE64_RE = re.compile(r"^[A-Za-z0-9+/]{8,}={0,2}$")
-# 键名内嵌凭据（如 {"user:secretpass123": "ok"}）：仅匹配凭据形态的密码片段，
-# 排除 URL（://）、host:port（纯数字端口）与时间戳（纯数字）。
-_KEY_CRED_RE = re.compile(r"(?i)(?:^|[?&\s\"'`,{;(\[|])[\w.-]{1,32}[:=](?P<cred>[A-Za-z0-9._~+/=@!$%#&*?-]{6,})")
+# 键名内嵌凭据（如 {"user:secretpass123": "ok"}）：仅在前缀显式表示凭据用户/口令时匹配。
+_KEY_CRED_RE = re.compile(
+    r"(?i)^(?P<prefix>[\w.-]{1,32})(?P<sep>[:=])(?P<cred>[A-Za-z0-9._~+/=@!$%#&*?-]{6,})\Z"
+)
+_KEY_CRED_PREFIXES = frozenset({
+    "user", "username", "usr", "pwd", "pass", "password", "passwd", "auth",
+    "token", "bearer", "apikey", "api_key", "client", "login", "secret", "cred", "credentials",
+})
+_TOKEN_METADATA_SUFFIXES = ("usage", "limit", "budget", "count", "izer", "used", "max", "min", "size", "length", "num")
 
 
-def _looks_like_key_credential(cred: str) -> bool:
-    if cred.isdigit():
+def _looks_like_key_credential(key_str: str) -> bool:
+    """Only truncate a dict key when its prefix is credential-shaped and the tail is a secret."""
+    if "://" in key_str:
         return False
-    if "://" in cred or re.match(r"^[a-z][a-z0-9+.-]*://", cred, re.IGNORECASE):
+    match = _KEY_CRED_RE.match(key_str)
+    if match is None:
+        return False
+    prefix = match.group("prefix").lower()
+    if prefix not in _KEY_CRED_PREFIXES and not _is_sensitive_key(prefix, set()):
+        return False
+    cred = match.group("cred")
+    if cred.isdigit() or re.match(r"^v?\d+(\.\d+)+$", cred):
         return False
     return any(ch.isdigit() or ch in "_~+/=@!$%#&*?" for ch in cred) or PURE_ALPHA_CREDENTIAL_RE.match(cred) is not None
 
@@ -137,7 +151,10 @@ def _is_sensitive_key(key: str, extra: set[str]) -> bool:
         # 已知敏感键作前后缀或居中（含 camelCase 归一化后的 authorizationHeader /
         # cookieValue / sessionData / x_api_key_foo / set_cookie_foo / x_auth_token_foo 等）。
         or any(lowered == k or lowered.endswith("_" + k) or lowered.startswith(k + "_") or ("_" + k + "_") in lowered
-               for k in DEFAULT_SENSITIVE_KEYS)
+               for k in DEFAULT_SENSITIVE_KEYS if k != "token")
+        or (lowered.startswith("token_") and not any(
+            lowered.endswith("_" + s) for s in _TOKEN_METADATA_SUFFIXES
+        ))
         or any(core in lowered for core in (
             "secret", "password", "passwd", "authorization", "api_key", "apikey",
             "access_token", "refresh_token", "private_key",
@@ -298,12 +315,10 @@ def _project(
                 max_chars=max_chars,
                 sensitive_keys=sensitive_keys,
             )
-            for m in list(_KEY_CRED_RE.finditer(safe_key)):
-                cred = m.group("cred")
-                if _looks_like_key_credential(cred):
-                    stats["redacted_values"] += 1
-                    safe_key = safe_key[:m.start("cred")] + REDACTED + safe_key[m.end("cred"):]
-                    break
+            if _looks_like_key_credential(key_str):
+                stats["redacted_values"] += 1
+                prefix = _KEY_CRED_RE.match(key_str).group("prefix")
+                safe_key = f"{prefix}{_KEY_CRED_RE.match(key_str).group('sep')}{REDACTED}"
             if len(safe_key) > max_chars:
                 stats["chars_truncated"] += len(safe_key) - max_chars
                 safe_key = safe_key[:max_chars] + "...[TRUNCATED]"
