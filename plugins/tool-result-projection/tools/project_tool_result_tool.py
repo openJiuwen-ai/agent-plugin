@@ -34,6 +34,11 @@ DEFAULT_SENSITIVE_KEYS = (
     "client_secret",
     "password",
     "passwd",
+    "pwd",
+    "pass",
+    "auth",
+    "credential",
+    "credentials",
     "cookie",
     "set_cookie",
     "session",
@@ -42,8 +47,11 @@ DEFAULT_SENSITIVE_KEYS = (
     "x_auth_token",
     "private_key",
 )
-SAFE_TOKEN_KEY_PARTS = ("max_tokens", "token_count", "tokenizer", "token_budget", "tokens_used")
-# 凭据体要求至少 8 位且含数字或专用符号；Basic base64 凭据、以及 16+ 位纯字母
+SAFE_TOKEN_KEY_PARTS = (
+    "max_tokens", "token_count", "tokenizer", "token_budget", "tokens_used",
+    "token_usage", "token_limit", "token_max", "token_min", "token_size", "token_length", "token_num",
+)
+# 凭据体要求至少 4 位且含数字或专用符号；Basic base64 凭据、以及 16+ 位纯字母
 # 凭据体（如 Bearer/Token/ApiKey 后跟的长字母 token）单独判定，避免
 # "Basic configuration" / "Token budget" 等普通英文误伤。
 CREDENTIAL_VALUE_RE = re.compile(
@@ -56,21 +64,19 @@ PURE_ALPHA_CREDENTIAL_RE = re.compile(r"^[A-Za-z]{16,}$")
 # KV 兜底：[?&\s"'`{,^ -] 前缀覆盖串首、查询串、连字符前缀与内嵌 JSON 片段（含引号前的键）。
 # 键名支持常见凭据键及其前缀/后缀扩展（如 SecretAccessKey、x-api-key、
 # authorization、proxy-authorization、x-auth-token）。
-# KV 凭据值允许含空格、冒号、分号、逗号与转义字符（如 "p@ss word:2026" /
-# "tok;en,more" / "p@ss\\\"word"），避免只脱敏前缀导致后半段明文残留；
-# 引号包裹取值不跨引号边界，裸取值遇下一个 "key=" 片段停止，scheme 前缀交给
-# CREDENTIAL_VALUE_RE 保留处理。
+# KV 凭据值允许含空格、冒号、分号、逗号、括号与常见口令符号，避免只脱敏前缀；
+# 引号包裹取值不跨引号边界，裸取值遇下一个 "key=" 片段停止。
 CREDENTIAL_KV_VALUE_RE = (
-    r"[A-Za-z0-9._~+/=@!$%#*?:;,\\-]+"
+    r"[A-Za-z0-9._~+/=@!$%#*?:;,\-()<>\[\]{}|^]+"
     r"(?:[ \t]+(?![\w-]{1,64}\s*=[\"']?|[\w-]{1,64}\s*:\s*[\"']|\{)"
-    r"[A-Za-z0-9._~+/=@!$%#*?:;,\\-]+)*"
+    r"[A-Za-z0-9._~+/=@!$%#*?:;,\-()<>\[\]{}|^]+)*"
 )
 # 仅在 CREDENTIAL_VALUE_RE 尚未处理 scheme 形态时，KV 兜底才接管；
 # 已脱敏的 "Bearer [REDACTED]" 由 _kv_sub 识别并跳过，避免重复掩码。
 _SCHEME_REDACTED_RE = r"(?:Bearer|Basic|Token|ApiKey)\s+\[REDACTED\]"
 CREDENTIAL_KV_RE = re.compile(
     r"(?i)(^|[?&\s\"'`,{;(\[|])"
-    r"(?P<key>(?:\\?[\"'])?(?:(?:[a-z0-9_-]{0,32}(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|cookie|session|authorization|auth[_-]?token)[a-z0-9_-]{0,32})|authorization|proxy[_-]?authorization|x[_-]?auth[_-]?token|token|private[_-]?key|id[_-]?token|set[_-]?cookie|[a-z0-9_-]{0,32}[_-](?:api[_-]?key|secret|token|password|passwd|cookie|authorization)|[a-z0-9_-]*access[_-]?key|token[_-]?(?!budget|count|izer|s\b)[a-z0-9_-]{1,32})(?:\\?[\"'])?)"
+    r"(?P<key>(?:\\?[\"'])?(?:(?:[a-z0-9_-]{0,32}(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|pwd|pass|auth|credential|cookie|session|authorization|auth[_-]?token)[a-z0-9_-]{0,32})|authorization|proxy[_-]?authorization|x[_-]?auth[_-]?token|token|private[_-]?key|id[_-]?token|set[_-]?cookie|[a-z0-9_-]{0,32}[_-](?:api[_-]?key|secret|token|password|passwd|pwd|auth|credential|cookie|authorization)|[a-z0-9_-]*access[_-]?key|token[_-]?(?!budget|count|izer|s\b|usage|limit|max|min|size|length|num)[a-z0-9_-]{1,32})(?:\\?[\"'])?)"
     r"(?P<sep>\\?[\"']?\s*[:=]\s*)"
     r"(?:(?P<q>\\?[\"'])(?!(?:Bearer|Basic|Token|ApiKey)\s|\$\{)(?:\\[\s\S]|(?!(?P=q))[^\\\r\n]){1,256}(?P<close>(?P=q))"
     r"|\\?[\"']?(?!" + _SCHEME_REDACTED_RE + r"|\$\{)" + CREDENTIAL_KV_VALUE_RE + r")"
@@ -78,7 +84,7 @@ CREDENTIAL_KV_RE = re.compile(
 # 只对真正的凭据键（非 Bearer/Basic 等 scheme 前缀）执行 KV 掩码；
 # "Authorization: Bearer <cred>" 交给 CREDENTIAL_VALUE_RE 保留 scheme 处理。
 CREDENTIAL_KV_KEY_RE = re.compile(
-    r"(?i)(?:(?:[a-z0-9_-]{0,32}(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|cookie|session|authorization|auth[_-]?token)[a-z0-9_-]{0,32})|authorization|proxy[_-]?authorization|x[_-]?auth[_-]?token|token|private[_-]?key|id[_-]?token|set[_-]?cookie|[a-z0-9_-]{0,32}[_-](?:api[_-]?key|secret|token|password|passwd|cookie|authorization)|[a-z0-9_-]*access[_-]?key|token[_-]?(?!budget|count|izer|s\b)[a-z0-9_-]{1,32})\Z"
+    r"(?i)(?:(?:[a-z0-9_-]{0,32}(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|pwd|pass|auth|credential|cookie|session|authorization|auth[_-]?token)[a-z0-9_-]{0,32})|authorization|proxy[_-]?authorization|x[_-]?auth[_-]?token|token|private[_-]?key|id[_-]?token|set[_-]?cookie|[a-z0-9_-]{0,32}[_-](?:api[_-]?key|secret|token|password|passwd|pwd|auth|credential|cookie|authorization)|[a-z0-9_-]*access[_-]?key|token[_-]?(?!budget|count|izer|s\b|usage|limit|max|min|size|length|num)[a-z0-9_-]{1,32})\Z"
 )
 # Basic base64 凭据解码后应为含 ':' 的可打印 user:password；纯字母普通英文（如 Basic authentication）不误伤。
 BASIC_BASE64_RE = re.compile(r"^[A-Za-z0-9+/]{8,}={0,2}$")
@@ -237,8 +243,9 @@ def _redact_string(
     def _kv_sub(match: re.Match[str]) -> str:
         key = match.group("key").strip("'\"").replace('\\"', "").replace("\\'", "").rstrip("\\")
         if any(safe in _normalize_key(key) for safe in SAFE_TOKEN_KEY_PARTS) and not any(
-            core in _normalize_key(key) for core in ("secret", "password", "passwd", "authorization", "api_key", "apikey",
-                                                    "access_token", "refresh_token", "private_key", "cookie")
+            core in _normalize_key(key) for core in ("secret", "password", "passwd", "pwd", "authorization", "api_key",
+                                                    "apikey", "access_token", "refresh_token", "private_key", "cookie",
+                                                    "auth", "credential")
         ):
             return match.group(0)
         if not (CREDENTIAL_KV_KEY_RE.match(key) or _normalize_key(key) in sensitive_keys):

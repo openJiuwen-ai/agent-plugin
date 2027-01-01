@@ -763,6 +763,20 @@ def test_embedded_json_and_repeated_kv_do_not_blow_up(tool):
         "host:10.0.0.1": "c", "config:v2.0.1": "d", "token_usage": 10, "token_limit": 100,
     }
 
+    # 敏感键集合覆盖 pwd/pass/auth/credential；裸 KV 值含 ()<>[]{}|^ 不残留后半段。
+    extra_keys = _invoke(tool, result=json.dumps({
+        "pwd": "abcDEF123456", "pass": "abcDEF123456", "auth": "abcDEF123456",
+        "credential": "abcDEF123456", "token_limit": 100, "token_usage": 10,
+    }))
+    assert extra_keys["success"] is True
+    extra_d = json.loads(extra_keys["projected"])
+    assert all(extra_d[k] == "[REDACTED]" for k in ("pwd", "pass", "auth", "credential"))
+    assert extra_d["token_limit"] == 100 and extra_d["token_usage"] == 10
+    special_chars = _invoke(tool, result="pwd=p@ss(2026)<!>{x}|^end and token_limit=100")
+    assert special_chars["success"] is True
+    assert "p@ss(2026)<!>{x}|^end" not in special_chars["projected"]
+    assert "token_limit=100" in special_chars["projected"]
+
     # 关键字居中的敏感键（my_secret_value / x_api_key_token）也要掩码。
     inner_keys = _invoke(tool, result=json.dumps({"my_secret_value": "abcdefgh123456", "x_api_key_token": "abcdefgh123456"}))
     assert inner_keys["success"] is True
