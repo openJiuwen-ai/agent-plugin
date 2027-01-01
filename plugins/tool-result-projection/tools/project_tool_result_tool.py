@@ -47,6 +47,8 @@ DEFAULT_SENSITIVE_KEYS = (
     "x_auth_token",
     "private_key",
 )
+# 短且易歧义的凭据键只按完整键名匹配，避免 auth_mode / pass_rate / pwd_policy 等误脱敏。
+_EXACT_ONLY_SENSITIVE_KEYS = frozenset({"pwd", "pass", "auth", "credential", "credentials"})
 SAFE_TOKEN_KEY_PARTS = (
     "max_tokens", "token_count", "tokenizer", "token_budget", "tokens_used",
     "token_usage", "token_limit", "token_max", "token_min", "token_size", "token_length", "token_num",
@@ -157,7 +159,20 @@ def _is_sensitive_key(key: str, extra: set[str]) -> bool:
         # 已知敏感键作前后缀或居中（含 camelCase 归一化后的 authorizationHeader /
         # cookieValue / sessionData / x_api_key_foo / set_cookie_foo / x_auth_token_foo 等）。
         or any(lowered == k or lowered.endswith("_" + k) or lowered.startswith(k + "_") or ("_" + k + "_") in lowered
-               for k in DEFAULT_SENSITIVE_KEYS if k != "token")
+               for k in DEFAULT_SENSITIVE_KEYS if k != "token" and k not in _EXACT_ONLY_SENSITIVE_KEYS)
+        or lowered in _EXACT_ONLY_SENSITIVE_KEYS
+        or any(lowered.endswith("_" + k) for k in _EXACT_ONLY_SENSITIVE_KEYS)
+        or any(lowered.startswith(k + "_" + suf)
+               for k, sufs in (("auth", ("token", "key", "header", "secret", "code", "value", "password")),
+                               ("pass", ("word", "phrase", "code", "hash", "value", "secret")),
+                               ("pwd", ("hash", "value", "secret", "phrase")))
+               for suf in sufs)
+        or any("_" + k + "_" + suf in lowered
+               for k, sufs in (("auth", ("token", "key", "header", "secret", "code", "value", "password")),
+                               ("pass", ("word", "phrase", "code", "hash", "value", "secret")),
+                               ("pwd", ("hash", "value", "secret", "phrase")))
+               for suf in sufs)
+        or lowered in ("authheader", "authtoken", "authcode", "password", "passphrase", "passcode", "passhash", "pwdhash")
         or (lowered.startswith("token_") and not any(
             lowered.endswith("_" + s) for s in _TOKEN_METADATA_SUFFIXES
         ))

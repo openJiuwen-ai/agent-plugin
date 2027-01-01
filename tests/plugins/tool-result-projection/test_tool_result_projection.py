@@ -620,6 +620,7 @@ def test_bearer_special_chars_secret_key_and_tuple_are_handled(tool):
     res = _invoke(tool, result=text)
     assert res["success"] is True
     assert "tok!@#$%abc12345" not in res["projected"]
+    assert "!@#$%abc12345" not in res["projected"]
     payload = {"secret_key": "s3cr3t-value-123", "secret_access_key": "AKIA1234567890ABCDEF", "apikey": "k3y-value-999"}
     res2 = _invoke(tool, result=json.dumps(payload))
     d = json.loads(res2["projected"])
@@ -703,6 +704,8 @@ def test_embedded_json_and_repeated_kv_do_not_blow_up(tool):
         assert res4["success"] is True
         assert "my-secret-token-value" not in res4["projected"]
         assert "abc.def-ghi-jkl" not in res4["projected"]
+        assert "-value" not in res4["projected"]
+        assert "ghi-jkl" not in res4["projected"]
 
     # 凭据键后跟短 scheme 令牌（<8 位）也整体掩码。
     short_scheme = _invoke(tool, result="api_key: Bearer abc")
@@ -775,7 +778,19 @@ def test_embedded_json_and_repeated_kv_do_not_blow_up(tool):
     special_chars = _invoke(tool, result="pwd=p@ss(2026)<!>{x}|^end and token_limit=100")
     assert special_chars["success"] is True
     assert "p@ss(2026)<!>{x}|^end" not in special_chars["projected"]
+    # 追加片段级否定断言，确保不是只掩码前半段。
+    for tail in ("(2026)", "<!>{x}", "^end", "p@ss"):
+        assert tail not in special_chars["projected"]
     assert "token_limit=100" in special_chars["projected"]
+
+    # 短凭据键仅精确匹配，不误伤 auth_mode / pass_rate / pwd_policy 等正常字段。
+    benign_short = _invoke(tool, result=json.dumps({
+        "auth_mode": "oauth2", "pass_rate": 0.95, "pwd_policy": "strong", "credential_type": "api",
+    }))
+    assert benign_short["success"] is True
+    assert json.loads(benign_short["projected"]) == {
+        "auth_mode": "oauth2", "pass_rate": 0.95, "pwd_policy": "strong", "credential_type": "api",
+    }
 
     # 关键字居中的敏感键（my_secret_value / x_api_key_token）也要掩码。
     inner_keys = _invoke(tool, result=json.dumps({"my_secret_value": "abcdefgh123456", "x_api_key_token": "abcdefgh123456"}))
