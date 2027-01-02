@@ -111,6 +111,45 @@
       "path": "plugins/image-ocr"
     },
     {
+      "id": "tool-result-projection",
+      "version": "1.0.0",
+      "display_name": {
+        "en": "Tool Result Projection",
+        "zh": "工具结果投影"
+      },
+      "display_description": {
+        "en": "Redact credentials and bound bulky tool results with a structured preview and stats before they reach the model context.",
+        "zh": "在工具结果进入模型上下文前脱敏凭据并裁剪体积，返回有界预览与统计，降低上下文膨胀与泄露风险。"
+      },
+      "category": "Engineering",
+      "tags": [
+        {
+          "en": "Context Budget",
+          "zh": "上下文预算"
+        },
+        {
+          "en": "Redaction",
+          "zh": "脱敏"
+        },
+        {
+          "en": "Tool Output",
+          "zh": "工具输出"
+        }
+      ],
+      "capabilities": {
+        "skills": [
+          "tool-result-budget"
+        ],
+        "tools": [
+          "ProjectToolResultTool"
+        ],
+        "rails": [
+          "ToolResultBudgetRail"
+        ]
+      },
+      "path": "plugins/tool-result-projection"
+    },
+    {
       "id": "web-to-markdown",
       "version": "1.0.0",
       "display_name": {
