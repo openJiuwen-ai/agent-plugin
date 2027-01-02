@@ -786,11 +786,19 @@ def test_embedded_json_and_repeated_kv_do_not_blow_up(tool):
     # 短凭据键仅精确匹配，不误伤 auth_mode / pass_rate / pwd_policy 等正常字段。
     benign_short = _invoke(tool, result=json.dumps({
         "auth_mode": "oauth2", "pass_rate": 0.95, "pwd_policy": "strong", "credential_type": "api",
+        "session_count": 3, "secret_note": "hello",
     }))
     assert benign_short["success"] is True
     assert json.loads(benign_short["projected"]) == {
         "auth_mode": "oauth2", "pass_rate": 0.95, "pwd_policy": "strong", "credential_type": "api",
+        "session_count": 3, "secret_note": "hello",
     }
+
+    # 裸 KV 值含反斜杠或不成对引号时仍整体掩码。
+    messy = _invoke(tool, result=r"pwd=p@ss\word'2026 and token=abc")
+    assert messy["success"] is True
+    assert "p@ss" not in messy["projected"]
+    assert "2026" not in messy["projected"]
 
     # 关键字居中的敏感键（my_secret_value / x_api_key_token）也要掩码。
     inner_keys = _invoke(tool, result=json.dumps({"my_secret_value": "abcdefgh123456", "x_api_key_token": "abcdefgh123456"}))

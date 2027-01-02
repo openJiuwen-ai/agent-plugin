@@ -47,8 +47,26 @@ DEFAULT_SENSITIVE_KEYS = (
     "x_auth_token",
     "private_key",
 )
-# 短且易歧义的凭据键只按完整键名匹配，避免 auth_mode / pass_rate / pwd_policy 等误脱敏。
-_EXACT_ONLY_SENSITIVE_KEYS = frozenset({"pwd", "pass", "auth", "credential", "credentials"})
+# 短且易歧义的凭据键只按完整键名或明确的凭据后缀匹配，避免 auth_mode / pass_rate / session_count 等误脱敏。
+_EXACT_ONLY_SENSITIVE_KEYS = frozenset({
+    "pwd", "pass", "auth", "credential", "credentials",
+})
+_CREDENTIAL_COMPOUND_PREFIXES = ("cookie", "session", "secret")
+# 元数据后缀：计数、限额、策略等描述性字段不是凭据值，避免误脱敏。
+_CREDENTIAL_METADATA_SUFFIXES = frozenset({
+    "count", "total", "note", "desc", "description", "label", "name", "type", "mode",
+    "policy", "limit", "max", "min", "size", "length", "num", "usage", "used",
+    "budget", "enabled", "flag", "status", "state", "level", "rate", "time", "ttl",
+    "expiry", "expires", "scope", "format", "version", "provider", "info",
+})
+_CREDENTIAL_SUFFIXES = ("_token", "_secret", "_password", "_api_key", "_authorization", "_cookie", "_access_key")
+_CREDENTIAL_COMPOUND_SUFFIXES = (
+    "auth_token", "auth_key", "auth_header", "auth_secret", "auth_code", "auth_value", "auth_password",
+    "pass_word", "pass_phrase", "pass_code", "pass_hash", "pass_value", "pass_secret",
+    "pwd_hash", "pwd_value", "pwd_secret", "pwd_phrase",
+    "session_token", "session_key", "session_secret", "session_id", "sessionid",
+    "secret_key", "secret_value", "secret_token", "cookie_value",
+)
 SAFE_TOKEN_KEY_PARTS = (
     "max_tokens", "token_count", "tokenizer", "token_budget", "tokens_used",
     "token_usage", "token_limit", "token_max", "token_min", "token_size", "token_length", "token_num",
@@ -69,16 +87,16 @@ PURE_ALPHA_CREDENTIAL_RE = re.compile(r"^[A-Za-z]{16,}$")
 # KV 凭据值允许含空格、冒号、分号、逗号、括号与常见口令符号，避免只脱敏前缀；
 # 引号包裹取值不跨引号边界，裸取值遇下一个 "key=" 片段停止。
 CREDENTIAL_KV_VALUE_RE = (
-    r"[A-Za-z0-9._~+/=@!$%#*?:;,\-()<>\[\]{}|^]+"
+    r"[A-Za-z0-9._~+/=@!$%#*?:;,\-()<>\[\]{}|^'\"\\]+"
     r"(?:[ \t]+(?![\w-]{1,64}\s*=[\"']?|[\w-]{1,64}\s*:\s*[\"']|\{)"
-    r"[A-Za-z0-9._~+/=@!$%#*?:;,\-()<>\[\]{}|^]+)*"
+    r"[A-Za-z0-9._~+/=@!$%#*?:;,\-()<>\[\]{}|^'\"\\]+)*"
 )
 # 仅在 CREDENTIAL_VALUE_RE 尚未处理 scheme 形态时，KV 兜底才接管；
 # 已脱敏的 "Bearer [REDACTED]" 由 _kv_sub 识别并跳过，避免重复掩码。
 _SCHEME_REDACTED_RE = r"(?:Bearer|Basic|Token|ApiKey)\s+\[REDACTED\]"
 CREDENTIAL_KV_RE = re.compile(
     r"(?i)(^|[?&\s\"'`,{;(\[|])"
-    r"(?P<key>(?:\\?[\"'])?(?:(?:[a-z0-9_-]{0,32}(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|pwd|pass|auth|credential|cookie|session|authorization|auth[_-]?token)[a-z0-9_-]{0,32})|authorization|proxy[_-]?authorization|x[_-]?auth[_-]?token|token|private[_-]?key|id[_-]?token|set[_-]?cookie|[a-z0-9_-]{0,32}[_-](?:api[_-]?key|secret|token|password|passwd|pwd|auth|credential|cookie|authorization)|[a-z0-9_-]*access[_-]?key|token[_-]?(?!budget|count|izer|s\b|usage|limit|max|min|size|length|num)[a-z0-9_-]{1,32})(?:\\?[\"'])?)"
+    r"(?P<key>(?:\\?[\"'])?(?:(?:[a-z0-9_-]{0,32}(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|authorization|auth[_-]?token|cookie|session)[a-z0-9_-]{0,32})|authorization|proxy[_-]?authorization|x[_-]?auth[_-]?token|token|private[_-]?key|id[_-]?token|set[_-]?cookie|[a-z0-9_-]{0,32}[_-](?:api[_-]?key|secret|token|password|passwd|cookie|authorization)|[a-z0-9_-]*access[_-]?key|token[_-]?(?!budget|count|izer|s\b|usage|limit|max|min|size|length|num)[a-z0-9_-]{1,32}|pwd|pass|auth|credential|credentials|auth[_-](?:token|key|header|secret|code|value|password)|pass[_-](?:word|phrase|code|hash|value|secret)|pwd[_-](?:hash|value|secret|phrase))(?:\\?[\"'])?)"
     r"(?P<sep>\\?[\"']?\s*[:=]\s*)"
     r"(?:(?P<q>\\?[\"'])(?!(?:Bearer|Basic|Token|ApiKey)\s|\$\{)(?:\\[\s\S]|(?!(?P=q))[^\\\r\n]){1,256}(?P<close>(?P=q))"
     r"|\\?[\"']?(?!" + _SCHEME_REDACTED_RE + r"|\$\{)" + CREDENTIAL_KV_VALUE_RE + r")"
@@ -86,7 +104,7 @@ CREDENTIAL_KV_RE = re.compile(
 # 只对真正的凭据键（非 Bearer/Basic 等 scheme 前缀）执行 KV 掩码；
 # "Authorization: Bearer <cred>" 交给 CREDENTIAL_VALUE_RE 保留 scheme 处理。
 CREDENTIAL_KV_KEY_RE = re.compile(
-    r"(?i)(?:(?:[a-z0-9_-]{0,32}(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|pwd|pass|auth|credential|cookie|session|authorization|auth[_-]?token)[a-z0-9_-]{0,32})|authorization|proxy[_-]?authorization|x[_-]?auth[_-]?token|token|private[_-]?key|id[_-]?token|set[_-]?cookie|[a-z0-9_-]{0,32}[_-](?:api[_-]?key|secret|token|password|passwd|pwd|auth|credential|cookie|authorization)|[a-z0-9_-]*access[_-]?key|token[_-]?(?!budget|count|izer|s\b|usage|limit|max|min|size|length|num)[a-z0-9_-]{1,32})\Z"
+    r"(?i)(?:(?:[a-z0-9_-]{0,32}(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|authorization|auth[_-]?token|cookie|session)[a-z0-9_-]{0,32})|authorization|proxy[_-]?authorization|x[_-]?auth[_-]?token|token|private[_-]?key|id[_-]?token|set[_-]?cookie|[a-z0-9_-]{0,32}[_-](?:api[_-]?key|secret|token|password|passwd|cookie|authorization)|[a-z0-9_-]*access[_-]?key|token[_-]?(?!budget|count|izer|s\b|usage|limit|max|min|size|length|num)[a-z0-9_-]{1,32}|pwd|pass|auth|credential|credentials|auth[_-](?:token|key|header|secret|code|value|password)|pass[_-](?:word|phrase|code|hash|value|secret)|pwd[_-](?:hash|value|secret|phrase))\Z"
 )
 # Basic base64 凭据解码后应为含 ':' 的可打印 user:password；纯字母普通英文（如 Basic authentication）不误伤。
 BASIC_BASE64_RE = re.compile(r"^[A-Za-z0-9+/]{8,}={0,2}$")
@@ -145,6 +163,8 @@ def _is_sensitive_key(key: str, extra: set[str]) -> bool:
     lowered = _normalize_key(key)
     if lowered in extra:
         return True
+    if any(lowered.endswith("_" + s) for s in _CREDENTIAL_METADATA_SUFFIXES):
+        return False
     if any(safe in lowered for safe in SAFE_TOKEN_KEY_PARTS) and not any(
         core in lowered for core in ("secret", "password", "passwd", "authorization", "api_key", "apikey",
                                      "access_token", "refresh_token", "private_key", "cookie")
@@ -153,26 +173,17 @@ def _is_sensitive_key(key: str, extra: set[str]) -> bool:
     return (
         lowered in DEFAULT_SENSITIVE_KEYS
         or lowered in ("apikey", "secretkey")
-        or any(lowered.endswith(suffix) for suffix in (
-            "_token", "_secret", "_password", "_api_key", "_authorization", "_cookie", "_access_key",
-        ))
+        or any(lowered.endswith(suffix) for suffix in _CREDENTIAL_SUFFIXES)
+        or lowered in _EXACT_ONLY_SENSITIVE_KEYS
+        or any(lowered.endswith("_" + suffix) for suffix in _CREDENTIAL_COMPOUND_SUFFIXES)
+        or any(lowered.startswith(suffix) or ("_" + suffix) in lowered
+               for suffix in _CREDENTIAL_COMPOUND_SUFFIXES)
+        or any(lowered.startswith(prefix) or ("_" + prefix) in lowered
+               for prefix in _CREDENTIAL_COMPOUND_PREFIXES)
         # 已知敏感键作前后缀或居中（含 camelCase 归一化后的 authorizationHeader /
-        # cookieValue / sessionData / x_api_key_foo / set_cookie_foo / x_auth_token_foo 等）。
+        # cookieValue / x_api_key_foo / set_cookie_foo / x_auth_token_foo 等）。
         or any(lowered == k or lowered.endswith("_" + k) or lowered.startswith(k + "_") or ("_" + k + "_") in lowered
                for k in DEFAULT_SENSITIVE_KEYS if k != "token" and k not in _EXACT_ONLY_SENSITIVE_KEYS)
-        or lowered in _EXACT_ONLY_SENSITIVE_KEYS
-        or any(lowered.endswith("_" + k) for k in _EXACT_ONLY_SENSITIVE_KEYS)
-        or any(lowered.startswith(k + "_" + suf)
-               for k, sufs in (("auth", ("token", "key", "header", "secret", "code", "value", "password")),
-                               ("pass", ("word", "phrase", "code", "hash", "value", "secret")),
-                               ("pwd", ("hash", "value", "secret", "phrase")))
-               for suf in sufs)
-        or any("_" + k + "_" + suf in lowered
-               for k, sufs in (("auth", ("token", "key", "header", "secret", "code", "value", "password")),
-                               ("pass", ("word", "phrase", "code", "hash", "value", "secret")),
-                               ("pwd", ("hash", "value", "secret", "phrase")))
-               for suf in sufs)
-        or lowered in ("authheader", "authtoken", "authcode", "password", "passphrase", "passcode", "passhash", "pwdhash")
         or (lowered.startswith("token_") and not any(
             lowered.endswith("_" + s) for s in _TOKEN_METADATA_SUFFIXES
         ))
