@@ -794,6 +794,22 @@ def test_embedded_json_and_repeated_kv_do_not_blow_up(tool):
         "session_count": 3, "secret_note": "hello",
     }
 
+    # 复合凭据键 admin_pwd / db_pass / basic_auth 在结构化与纯文本路径都脱敏，元数据后缀不误伤。
+    compound = _invoke(tool, result=json.dumps({
+        "admin_pwd": "abcDEF123456", "db_pass": "abcDEF123456", "basic_auth": "abcDEF123456",
+        "session_count": 3, "secret_note": "hello",
+    }))
+    assert compound["success"] is True
+    compound_d = json.loads(compound["projected"])
+    assert all(compound_d[k] == "[REDACTED]" for k in ("admin_pwd", "db_pass", "basic_auth"))
+    assert compound_d["session_count"] == 3 and compound_d["secret_note"] == "hello"
+    compound_text = _invoke(tool, result="db_pass=abcDEF123456 basic_auth=xyzUVW789012 session_count=3 secret_note=hello")
+    assert compound_text["success"] is True
+    assert "abcDEF123456" not in compound_text["projected"]
+    assert "xyzUVW789012" not in compound_text["projected"]
+    assert "session_count=3" in compound_text["projected"]
+    assert "secret_note=hello" in compound_text["projected"]
+
     # 裸 KV 值含反斜杠或不成对引号时仍整体掩码。
     messy = _invoke(tool, result=r"pwd=p@ss\word'2026 and token=abc")
     assert messy["success"] is True
