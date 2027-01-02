@@ -816,6 +816,19 @@ def test_embedded_json_and_repeated_kv_do_not_blow_up(tool):
     assert "p@ss" not in messy["projected"]
     assert "2026" not in messy["projected"]
 
+    # 前缀形态凭据键与点号分隔键在结构化/文本路径均脱敏，文档承诺与实现一致。
+    dotted = _invoke(tool, result=json.dumps({
+        "credentialValue": "abcDEF123456", "authInfo": "abcDEF123456",
+        "app.token": "abcDEF123456", "cfg.password": "abcDEF123456",
+    }))
+    assert dotted["success"] is True
+    assert all(json.loads(dotted["projected"])[k] == "[REDACTED]"
+               for k in ("credentialValue", "authInfo", "app.token", "cfg.password"))
+    dotted_text = _invoke(tool, result="app.token=abcDEF123456 cfg.password=xyzUVW789012")
+    assert dotted_text["success"] is True
+    assert "abcDEF123456" not in dotted_text["projected"]
+    assert "xyzUVW789012" not in dotted_text["projected"]
+
     # 关键字居中的敏感键（my_secret_value / x_api_key_token）也要掩码。
     inner_keys = _invoke(tool, result=json.dumps({"my_secret_value": "abcdefgh123456", "x_api_key_token": "abcdefgh123456"}))
     assert inner_keys["success"] is True

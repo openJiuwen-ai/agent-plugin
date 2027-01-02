@@ -57,7 +57,7 @@ _CREDENTIAL_METADATA_SUFFIXES = frozenset({
     "count", "total", "note", "desc", "description", "label", "name", "type", "mode",
     "policy", "limit", "max", "min", "size", "length", "num", "usage", "used",
     "budget", "enabled", "flag", "status", "state", "level", "rate", "time", "ttl",
-    "expiry", "expires", "scope", "format", "version", "provider", "info",
+    "expiry", "expires", "scope", "format", "version", "provider",
 })
 _CREDENTIAL_SUFFIXES = (
     "_token", "_secret", "_password", "_api_key", "_authorization", "_cookie", "_access_key",
@@ -99,7 +99,7 @@ CREDENTIAL_KV_VALUE_RE = (
 _SCHEME_REDACTED_RE = r"(?:Bearer|Basic|Token|ApiKey)\s+\[REDACTED\]"
 CREDENTIAL_KV_RE = re.compile(
     r"(?i)(^|[?&\s\"'`,{;(\[|])"
-    r"(?P<key>(?:\\?[\"'])?(?:(?:[a-z0-9_-]{0,32}(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|authorization|auth[_-]?token|cookie|session)[a-z0-9_-]{0,32})|authorization|proxy[_-]?authorization|x[_-]?auth[_-]?token|token|private[_-]?key|id[_-]?token|set[_-]?cookie|[a-z0-9_-]{0,32}[_-](?:api[_-]?key|secret|token|password|passwd|cookie|authorization|pwd|pass|auth|credential|credentials)|[a-z0-9_-]*access[_-]?key|token[_-]?(?!budget|count|izer|s\b|usage|limit|max|min|size|length|num)[a-z0-9_-]{1,32}|pwd|pass|auth|credential|credentials|auth[_-](?:token|key|header|secret|code|value|password)|pass[_-](?:word|phrase|code|hash|value|secret)|pwd[_-](?:hash|value|secret|phrase))(?:\\?[\"'])?)"
+    r"(?P<key>(?:\\?[\"'])?(?:(?:[a-z0-9_.-]{0,32}(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|authorization|auth[_-]?token|cookie|session)[a-z0-9_.-]{0,32})|authorization|proxy[_-]?authorization|x[_-]?auth[_-]?token|token|private[_-]?key|id[_-]?token|set[_-]?cookie|[a-z0-9_.-]{0,32}[._-](?:api[_-]?key|secret|token|password|passwd|cookie|authorization|pwd|pass|auth|credential|credentials)|[a-z0-9_.-]*access[_-]?key|token[_-]?(?!budget|count|izer|s\b|usage|limit|max|min|size|length|num)[a-z0-9_-]{1,32}|pwd|pass|auth|credential|credentials|credential[_-]?value|auth[_-](?:token|key|header|secret|code|value|password|info)|pass[_-](?:word|phrase|code|hash|value|secret)|pwd[_-](?:hash|value|secret|phrase))(?:\\?[\"'])?)"
     r"(?P<sep>\\?[\"']?\s*[:=]\s*)"
     r"(?:(?P<q>\\?[\"'])(?!(?:Bearer|Basic|Token|ApiKey)\s|\$\{)(?:\\[\s\S]|(?!(?P=q))[^\\\r\n]){1,256}(?P<close>(?P=q))"
     r"|\\?[\"']?(?!" + _SCHEME_REDACTED_RE + r"|\$\{)" + CREDENTIAL_KV_VALUE_RE + r")"
@@ -107,7 +107,7 @@ CREDENTIAL_KV_RE = re.compile(
 # 只对真正的凭据键（非 Bearer/Basic 等 scheme 前缀）执行 KV 掩码；
 # "Authorization: Bearer <cred>" 交给 CREDENTIAL_VALUE_RE 保留 scheme 处理。
 CREDENTIAL_KV_KEY_RE = re.compile(
-    r"(?i)(?:(?:[a-z0-9_-]{0,32}(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|authorization|auth[_-]?token|cookie|session)[a-z0-9_-]{0,32})|authorization|proxy[_-]?authorization|x[_-]?auth[_-]?token|token|private[_-]?key|id[_-]?token|set[_-]?cookie|[a-z0-9_-]{0,32}[_-](?:api[_-]?key|secret|token|password|passwd|cookie|authorization|pwd|pass|auth|credential|credentials)|[a-z0-9_-]*access[_-]?key|token[_-]?(?!budget|count|izer|s\b|usage|limit|max|min|size|length|num)[a-z0-9_-]{1,32}|pwd|pass|auth|credential|credentials|auth[_-](?:token|key|header|secret|code|value|password)|pass[_-](?:word|phrase|code|hash|value|secret)|pwd[_-](?:hash|value|secret|phrase))\Z"
+    r"(?i)(?:(?:[a-z0-9_.-]{0,32}(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|authorization|auth[_-]?token|cookie|session)[a-z0-9_.-]{0,32})|authorization|proxy[_-]?authorization|x[_-]?auth[_-]?token|token|private[_-]?key|id[_-]?token|set[_-]?cookie|[a-z0-9_.-]{0,32}[._-](?:api[_-]?key|secret|token|password|passwd|cookie|authorization|pwd|pass|auth|credential|credentials)|[a-z0-9_.-]*access[_-]?key|token[_-]?(?!budget|count|izer|s\b|usage|limit|max|min|size|length|num)[a-z0-9_-]{1,32}|pwd|pass|auth|credential|credentials|credential[_-]?value|auth[_-](?:token|key|header|secret|code|value|password|info)|pass[_-](?:word|phrase|code|hash|value|secret)|pwd[_-](?:hash|value|secret|phrase))\Z"
 )
 # Basic base64 凭据解码后应为含 ':' 的可打印 user:password；纯字母普通英文（如 Basic authentication）不误伤。
 BASIC_BASE64_RE = re.compile(r"^[A-Za-z0-9+/]{8,}={0,2}$")
@@ -157,9 +157,9 @@ REDACTED = "[REDACTED]"
 
 
 def _normalize_key(key: str) -> str:
-    """Normalize key names for sensitive-key matching, including camelCase."""
+    """Normalize key names for sensitive-key matching, including camelCase and dot separators."""
     split = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", key.strip())
-    return split.lower().replace("-", "_")
+    return re.sub(r"[^a-z0-9]+", "_", split.lower()).strip("_")
 
 
 def _is_sensitive_key(key: str, extra: set[str]) -> bool:
@@ -183,10 +183,15 @@ def _is_sensitive_key(key: str, extra: set[str]) -> bool:
                for suffix in _CREDENTIAL_COMPOUND_SUFFIXES)
         or any(lowered.startswith(prefix) or ("_" + prefix) in lowered
                for prefix in _CREDENTIAL_COMPOUND_PREFIXES)
-        # 已知敏感键作前后缀或居中（含 camelCase 归一化后的 authorizationHeader /
-        # cookieValue / x_api_key_foo / set_cookie_foo / x_auth_token_foo 等）。
+        # 已知敏感键作前后缀或居中（含 camelCase/点号归一化后的 authorizationHeader /
+        # cookieValue / x_api_key_foo / app.token / cfg.password 等）。
         or any(lowered == k or lowered.endswith("_" + k) or lowered.startswith(k + "_") or ("_" + k + "_") in lowered
                for k in DEFAULT_SENSITIVE_KEYS if k != "token" and k not in _EXACT_ONLY_SENSITIVE_KEYS)
+        or any(lowered.startswith(k) or lowered.endswith(k) or ("_" + k) in lowered
+               for k in _EXACT_ONLY_SENSITIVE_KEYS if k != "auth")
+        or lowered.startswith("auth") and lowered.endswith(("info", "value", "data"))
+        or any(lowered.startswith("auth_" + suf) or ("_auth_" + suf) in lowered
+               for suf in ("token", "key", "header", "secret", "code", "value", "password", "info"))
         or (lowered.startswith("token_") and not any(
             lowered.endswith("_" + s) for s in _TOKEN_METADATA_SUFFIXES
         ))
