@@ -16,9 +16,10 @@ capability extensions for agents: **skills** (guidance), **tools** (execution) a
 | `docs/` | Plugin spec, publishing guide, repo design docs |
 | `tests/` | Toolchain unit tests + per-plugin behavior tests (not shipped) |
 
-## WorkSwarm desktop extension
+## Extensions (`extensions/`)
 
-[Token Insights](./extensions/token-insights/) shows local token usage by business, project, model and session. Run `python extensions/token-insights/build.py` to build the ZIP. Import it under **My Extensions** in WorkSwarm and select **Tokens** in the sidebar.
+- [Token Insights](./extensions/token-insights/) (`webui.token-insights`): WorkSwarm desktop extension showing local token usage by business, project, model and session. Run `python extensions/token-insights/build.py` to build the ZIP.
+- [OfficeAce Session Prepare Policy](./extensions/officeace-session-prepare/) (`officeace.session-prepare`): AgentServer extension allowing `session.prepare` requests from the `officeclaw` channel. Run `python extensions/officeace-session-prepare/build.py` to build the ZIP.
 
 ## Quick start
 

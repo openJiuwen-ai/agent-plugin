@@ -25,9 +25,10 @@ JiuwenSwarm（九问蜂群）**官方 plugin 插件包集合仓**：对应 Hub �
 
 > 上表由 `python scripts/catalog.py` 生成，请勿手改。
 
-## WorkSwarm 桌面扩展
+## 扩展包（`extensions/`）
 
-[Token 消耗看板](./extensions/token-insights/) 可在 WorkSwarm「我的扩展」中启用，通过侧栏查看业务用量、趋势和会话明细。运行 `python extensions/token-insights/build.py` 生成本地导入包。
+- [Token 消耗看板](./extensions/token-insights/)：WorkSwarm 桌面端扩展 `webui.token-insights`，通过侧栏查看业务用量、趋势和会话明细。运行 `python extensions/token-insights/build.py` 生成本地导入包。
+- [OfficeAce 会话准备策略](./extensions/officeace-session-prepare/)：AgentServer 扩展 `officeace.session-prepare`，许可 `officeclaw` 渠道在首聊前发送的 `session.prepare`。运行 `python extensions/officeace-session-prepare/build.py` 生成打包产物。
 
 ## 仓库结构
 

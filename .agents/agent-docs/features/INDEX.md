@@ -14,8 +14,18 @@ generated: true
 
 | 模块 |
 |---|
+| [extensions/officeace-session-prepare](#module-extensions-officeace-session-prepare) |
 | [extensions/token-insights](#module-extensions-token-insights) |
+| [tests/plugins/officeace-session-prepare](#module-tests-plugins-officeace-session-prepare) |
 | [tests/plugins/token-insights](#module-tests-plugins-token-insights) |
+
+<a id="module-extensions-officeace-session-prepare"></a>
+
+## extensions/officeace-session-prepare
+
+| ID / 文档 | 类型 | 标题 | 作者 | 关联 D |
+|---|---|---|---|---|
+| [F_20261224_1915_officeace-session-prepare](F_20261224_1915_officeace-session-prepare.md) | F | OfficeAce 会话准备策略扩展包迁入与验证 | zhangfuzhi | 无独立 D：对应 W-42 特性迁移，沿用 extensions/token-insights/ 平铺扩展包结构与打包门禁。 |
 
 <a id="module-extensions-token-insights"></a>
 
@@ -24,6 +34,14 @@ generated: true
 | ID / 文档 | 类型 | 标题 | 作者 | 关联 D |
 |---|---|---|---|---|
 | [F_20261224_1631_token-insights](F_20261224_1631_token-insights.md) | F | WorkSwarm Token 消耗看板源码合入与验证 | 待确认 | 无独立 D：沿用已经在 WorkSwarm 验证的 1.0.0 扩展及其数据口径，本次只收录源码、打包入口和测试。 |
+
+<a id="module-tests-plugins-officeace-session-prepare"></a>
+
+## tests/plugins/officeace-session-prepare
+
+| ID / 文档 | 类型 | 标题 | 作者 | 关联 D |
+|---|---|---|---|---|
+| [F_20261224_1915_officeace-session-prepare](F_20261224_1915_officeace-session-prepare.md) | F | OfficeAce 会话准备策略扩展包迁入与验证 | zhangfuzhi | 无独立 D：对应 W-42 特性迁移，沿用 extensions/token-insights/ 平铺扩展包结构与打包门禁。 |
 
 <a id="module-tests-plugins-token-insights"></a>
 
